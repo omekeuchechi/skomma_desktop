@@ -40,11 +40,11 @@ export interface PlotManagerCallbacks {
 export class PlotManager {
   private scene: Phaser.Scene;
   private plots: Phaser.GameObjects.Container[] = [];
-  private doors: Phaser.GameObjects.Rectangle[] = [];
+  private doors: Phaser.GameObjects.Container[] = [];
   private buildingRoofs: (Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle)[] = [];
   private decorativeObjects: Phaser.GameObjects.GameObject[] = [];
   private fountainObjects: Phaser.GameObjects.GameObject[] = [];
-  private activeDoor: Phaser.GameObjects.Rectangle | null = null;
+  private activeDoor: Phaser.GameObjects.Container | null = null;
   private wasRoofCollision = false;
   private passport: Phaser.GameObjects.Container;
   private passportSize: number;
@@ -296,7 +296,7 @@ export class PlotManager {
    */
   public checkDoorCollision(): void {
     const passportBounds = this.passport.getBounds();
-    let overlappingDoor: Phaser.GameObjects.Rectangle | null = null;
+    let overlappingDoor: Phaser.GameObjects.Container | null = null;
     for (const doorRef of this.doors) {
       if (
         Phaser.Geom.Intersects.RectangleToRectangle(
@@ -309,12 +309,13 @@ export class PlotManager {
       }
     }
 
-    if (overlappingDoor && overlappingDoor !== this.activeDoor) {
+    // Check if modal is already showing
+    const showDoorModal = (window as { showDoorModal?: boolean }).showDoorModal;
+
+    if (overlappingDoor && overlappingDoor !== this.activeDoor && !showDoorModal) {
       this.activeDoor = overlappingDoor;
 
       checkDoorCollision(this.passport, overlappingDoor, this.scene, (sceneName: string, doorPosition?: { x: number; y: number }, isShop?: boolean, shopId?: string) => {
-        this.callbacks.onLoadingStart();
-
         // Check if this is a shop
         if (isShop && shopId) {
           // For shops, navigate to shop scene with dynamic shopId

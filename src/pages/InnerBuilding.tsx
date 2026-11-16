@@ -8,12 +8,13 @@ import { loadWorldSounds, playSoundWithFallback } from '@world/audio/audioLoader
 import { getIndoorSceneConfig } from '@world_one/terrain/indoorSceneRegistry';
 import type { BuildingSceneConfig } from '@world_one/terrain/plot_1/scripts/types/index';
 import { shopAssignmentService } from '@/shop/services/shopAssignment';
+import { ROUTES } from '@constants/index';
 
 export default function InnerBuilding() {
   const containerRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const { sceneName } = useParams<{ sceneName: string }>();
-  const { setCurrentScene, doorPosition, setOutdoorPosition } = useWorldPositionStore();
+  const { setCurrentScene, doorPosition, setOutdoorPosition, setIndoorPosition, indoorPosition, setIndoorSceneName } = useWorldPositionStore();
   const { user } = useAuthStore();
   const [passportPosition, setPassportPosition] = useState({
     x: 5000,
@@ -21,12 +22,40 @@ export default function InnerBuilding() {
   });
   const [cameraPosition, setCameraPosition] = useState({ x: 0, y: 0 });
   const [isLoading, setIsLoading] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [activeOverlay, setActiveOverlay] = useState<string | null>(null);
+  const [showDoorModal, setShowDoorModal] = useState(false);
   const setIsLoadingRef = useRef(setIsLoading);
   const gameRef = useRef<Phaser.Game | null>(null);
 
   useEffect(() => {
     setIsLoadingRef.current = setIsLoading;
   }, [setIsLoading]);
+
+  // Expose door modal state to Phaser scene
+  useEffect(() => {
+    (window as { showDoorModal?: boolean; setShowDoorModal?: (show: boolean) => void }).showDoorModal = showDoorModal;
+    (window as { showDoorModal?: boolean; setShowDoorModal?: (show: boolean) => void }).setShowDoorModal = setShowDoorModal;
+  }, [showDoorModal]);
+
+  // Handle leaving the building
+  const handleLeaveBuilding = () => {
+    setShowDoorModal(false);
+    setIsLoading(true);
+    setCurrentScene('outdoor');
+    setIndoorPosition({ x: 0, y: 0 });
+    if (doorPosition) {
+      setOutdoorPosition({
+        x: doorPosition.x,
+        y: doorPosition.y
+      });
+    } else {
+      setOutdoorPosition({ x: 5000, y: 5000 });
+    }
+    setTimeout(() => {
+      navigate('/world');
+    }, 500);
+  };
 
   useEffect(() => {
     const container = containerRef.current;
@@ -38,6 +67,10 @@ export default function InnerBuilding() {
       console.error(`No indoor configuration found for scene: ${sceneName}`);
       return;
     }
+
+    // Update store with current indoor scene
+    setIndoorSceneName(sceneName);
+    setCurrentScene('indoor');
 
     // Clean up previous game if exists
     if (gameRef.current) {
@@ -356,104 +389,273 @@ export default function InnerBuilding() {
               const cupboardY = obj.position.y;
               const rotation = obj.rotation || 0;
 
+              // Calculate color variations for realistic wood effect
+              const baseColor = parseInt(cupboardColor.replace('#', '0x'), 16);
+              const darkerColor = Phaser.Display.Color.ValueToColor(baseColor).darken(30).color;
+              const lighterColor = Phaser.Display.Color.ValueToColor(baseColor).lighten(15).color;
+              const shadowColor = Phaser.Display.Color.ValueToColor(baseColor).darken(50).color;
+
               // Create container for cupboard parts to handle rotation
               const cupboardContainer = this.add.container(cupboardX, cupboardY);
               cupboardContainer.setRotation(rotation);
 
-              // Create back panel
+              // Create back panel with wood grain texture
               const backPanel = this.add.rectangle(
                 0,
                 0,
                 cupboardWidth,
                 cupboardHeight,
-                parseInt(cupboardColor.replace('#', '0x'), 16)
+                baseColor
               );
               backPanel.setOrigin(0.5, 0.5);
               backPanel.setDepth(50);
               cupboardContainer.add(backPanel);
 
-              // Create frame/border
-              const frameColor = 0x5D3A1A;
-              const frameThickness = 8;
+              // Add wood grain texture to back panel
+              const woodGrain = this.add.graphics();
+              woodGrain.lineStyle(1, lighterColor, 0.2);
+              woodGrain.setDepth(51);
+              const grainSpacing = 12;
+              for (let y = -cupboardHeight / 2 + 10; y < cupboardHeight / 2 - 10; y += grainSpacing) {
+                woodGrain.beginPath();
+                woodGrain.moveTo(-cupboardWidth / 2 + 10, y);
+                woodGrain.lineTo(cupboardWidth / 2 - 10, y);
+                woodGrain.strokePath();
+              }
+              cupboardContainer.add(woodGrain);
 
-              // Top frame
-              const topFrame = this.add.rectangle(
+              // Create shadow for depth effect
+              const shadow = this.add.rectangle(
+                4,
+                4,
+                cupboardWidth,
+                cupboardHeight,
+                shadowColor,
+                0.3
+              );
+              shadow.setOrigin(0.5, 0.5);
+              shadow.setDepth(49);
+              cupboardContainer.add(shadow);
+
+              // Create frame/border with more detail
+              const frameColor = darkerColor;
+              const frameThickness = 12;
+              const innerFrameColor = Phaser.Display.Color.ValueToColor(baseColor).darken(15).color;
+
+              // Outer frame (thicker)
+              const outerFrameColor = Phaser.Display.Color.ValueToColor(baseColor).darken(40).color;
+
+              // Top outer frame
+              const topOuterFrame = this.add.rectangle(
                 0,
                 -cupboardHeight / 2 + frameThickness / 2,
-                cupboardWidth,
+                cupboardWidth + 4,
                 frameThickness,
-                frameColor
+                outerFrameColor
               );
-              topFrame.setOrigin(0.5, 0.5);
-              topFrame.setDepth(51);
-              cupboardContainer.add(topFrame);
+              topOuterFrame.setOrigin(0.5, 0.5);
+              topOuterFrame.setDepth(51);
+              cupboardContainer.add(topOuterFrame);
 
-              // Bottom frame
-              const bottomFrame = this.add.rectangle(
+              // Bottom outer frame
+              const bottomOuterFrame = this.add.rectangle(
                 0,
                 cupboardHeight / 2 - frameThickness / 2,
-                cupboardWidth,
+                cupboardWidth + 4,
                 frameThickness,
-                frameColor
+                outerFrameColor
               );
-              bottomFrame.setOrigin(0.5, 0.5);
-              bottomFrame.setDepth(51);
-              cupboardContainer.add(bottomFrame);
+              bottomOuterFrame.setOrigin(0.5, 0.5);
+              bottomOuterFrame.setDepth(51);
+              cupboardContainer.add(bottomOuterFrame);
 
-              // Left frame
-              const leftFrame = this.add.rectangle(
-                -cupboardWidth / 2 + frameThickness / 2,
+              // Left outer frame
+              const leftOuterFrame = this.add.rectangle(
+                -cupboardWidth / 2 - frameThickness / 2,
                 0,
                 frameThickness,
-                cupboardHeight,
-                frameColor
+                cupboardHeight + 4,
+                outerFrameColor
               );
-              leftFrame.setOrigin(0.5, 0.5);
-              leftFrame.setDepth(51);
-              cupboardContainer.add(leftFrame);
+              leftOuterFrame.setOrigin(0.5, 0.5);
+              leftOuterFrame.setDepth(51);
+              cupboardContainer.add(leftOuterFrame);
 
-              // Right frame
-              const rightFrame = this.add.rectangle(
-                cupboardWidth / 2 - frameThickness / 2,
+              // Right outer frame
+              const rightOuterFrame = this.add.rectangle(
+                cupboardWidth / 2 + frameThickness / 2,
                 0,
                 frameThickness,
-                cupboardHeight,
-                frameColor
+                cupboardHeight + 4,
+                outerFrameColor
               );
-              rightFrame.setOrigin(0.5, 0.5);
-              rightFrame.setDepth(51);
-              cupboardContainer.add(rightFrame);
+              rightOuterFrame.setOrigin(0.5, 0.5);
+              rightOuterFrame.setDepth(51);
+              cupboardContainer.add(rightOuterFrame);
 
-              // Create multiple shelves (3 shelves)
+              // Inner frame (thinner, lighter)
+              const innerFrameThickness = 6;
+
+              // Top inner frame
+              const topInnerFrame = this.add.rectangle(
+                0,
+                -cupboardHeight / 2 + frameThickness + innerFrameThickness / 2,
+                cupboardWidth - frameThickness * 2,
+                innerFrameThickness,
+                innerFrameColor
+              );
+              topInnerFrame.setOrigin(0.5, 0.5);
+              topInnerFrame.setDepth(52);
+              cupboardContainer.add(topInnerFrame);
+
+              // Bottom inner frame
+              const bottomInnerFrame = this.add.rectangle(
+                0,
+                cupboardHeight / 2 - frameThickness - innerFrameThickness / 2,
+                cupboardWidth - frameThickness * 2,
+                innerFrameThickness,
+                innerFrameColor
+              );
+              bottomInnerFrame.setOrigin(0.5, 0.5);
+              bottomInnerFrame.setDepth(52);
+              cupboardContainer.add(bottomInnerFrame);
+
+              // Left inner frame
+              const leftInnerFrame = this.add.rectangle(
+                -cupboardWidth / 2 + frameThickness + innerFrameThickness / 2,
+                0,
+                innerFrameThickness,
+                cupboardHeight - frameThickness * 2,
+                innerFrameColor
+              );
+              leftInnerFrame.setOrigin(0.5, 0.5);
+              leftInnerFrame.setDepth(52);
+              cupboardContainer.add(leftInnerFrame);
+
+              // Right inner frame
+              const rightInnerFrame = this.add.rectangle(
+                cupboardWidth / 2 - frameThickness - innerFrameThickness / 2,
+                0,
+                innerFrameThickness,
+                cupboardHeight - frameThickness * 2,
+                innerFrameColor
+              );
+              rightInnerFrame.setOrigin(0.5, 0.5);
+              rightInnerFrame.setDepth(52);
+              cupboardContainer.add(rightInnerFrame);
+
+              // Create multiple shelves (3 shelves) with more detail
               const shelfCount = 3;
-              const shelfHeight = (cupboardHeight - frameThickness * 2) / shelfCount;
-              const shelfThickness = 6;
+              const shelfHeight = (cupboardHeight - frameThickness * 2 - innerFrameThickness * 2) / shelfCount;
+              const shelfThickness = 8;
 
               for (let i = 0; i < shelfCount; i++) {
-                const shelfY = -cupboardHeight / 2 + frameThickness + (shelfHeight * i) + shelfHeight / 2;
+                const shelfY = -cupboardHeight / 2 + frameThickness + innerFrameThickness + (shelfHeight * i) + shelfHeight / 2;
+
+                // Main shelf
                 const shelf = this.add.rectangle(
                   0,
                   shelfY,
-                  cupboardWidth - frameThickness * 2,
+                  cupboardWidth - frameThickness * 2 - innerFrameThickness * 2,
                   shelfThickness,
                   frameColor
                 );
                 shelf.setOrigin(0.5, 0.5);
-                shelf.setDepth(52);
+                shelf.setDepth(53);
                 cupboardContainer.add(shelf);
 
-                // Add shelf depth (front edge)
+                // Shelf front edge (3D effect)
                 const shelfFront = this.add.rectangle(
                   0,
                   shelfY + shelfThickness / 2,
-                  cupboardWidth - frameThickness * 2,
-                  4,
-                  0x3D2A1A
+                  cupboardWidth - frameThickness * 2 - innerFrameThickness * 2,
+                  6,
+                  outerFrameColor
                 );
                 shelfFront.setOrigin(0.5, 0.5);
-                shelfFront.setDepth(53);
+                shelfFront.setDepth(54);
                 cupboardContainer.add(shelfFront);
+
+                // Shelf supports (vertical lines on sides)
+                const supportWidth = 4;
+                const supportHeight = shelfHeight - shelfThickness;
+
+                // Left support
+                const leftSupport = this.add.rectangle(
+                  -cupboardWidth / 2 + frameThickness + innerFrameThickness + supportWidth / 2 + 10,
+                  shelfY,
+                  supportWidth,
+                  supportHeight,
+                  innerFrameColor
+                );
+                leftSupport.setOrigin(0.5, 0.5);
+                leftSupport.setDepth(53);
+                cupboardContainer.add(leftSupport);
+
+                // Right support
+                const rightSupport = this.add.rectangle(
+                  cupboardWidth / 2 - frameThickness - innerFrameThickness - supportWidth / 2 - 10,
+                  shelfY,
+                  supportWidth,
+                  supportHeight,
+                  innerFrameColor
+                );
+                rightSupport.setOrigin(0.5, 0.5);
+                rightSupport.setDepth(53);
+                cupboardContainer.add(rightSupport);
               }
+
+              // Add corner molding (decorative corners)
+              const cornerSize = 20;
+              const cornerColor = lighterColor;
+
+              // Top-left corner
+              const topLeftCorner = this.add.rectangle(
+                -cupboardWidth / 2 + cornerSize / 2,
+                -cupboardHeight / 2 + cornerSize / 2,
+                cornerSize,
+                cornerSize,
+                cornerColor
+              );
+              topLeftCorner.setOrigin(0.5, 0.5);
+              topLeftCorner.setDepth(55);
+              cupboardContainer.add(topLeftCorner);
+
+              // Top-right corner
+              const topRightCorner = this.add.rectangle(
+                cupboardWidth / 2 - cornerSize / 2,
+                -cupboardHeight / 2 + cornerSize / 2,
+                cornerSize,
+                cornerSize,
+                cornerColor
+              );
+              topRightCorner.setOrigin(0.5, 0.5);
+              topRightCorner.setDepth(55);
+              cupboardContainer.add(topRightCorner);
+
+              // Bottom-left corner
+              const bottomLeftCorner = this.add.rectangle(
+                -cupboardWidth / 2 + cornerSize / 2,
+                cupboardHeight / 2 - cornerSize / 2,
+                cornerSize,
+                cornerSize,
+                cornerColor
+              );
+              bottomLeftCorner.setOrigin(0.5, 0.5);
+              bottomLeftCorner.setDepth(55);
+              cupboardContainer.add(bottomLeftCorner);
+
+              // Bottom-right corner
+              const bottomRightCorner = this.add.rectangle(
+                cupboardWidth / 2 - cornerSize / 2,
+                cupboardHeight / 2 - cornerSize / 2,
+                cornerSize,
+                cornerSize,
+                cornerColor
+              );
+              bottomRightCorner.setOrigin(0.5, 0.5);
+              bottomRightCorner.setDepth(55);
+              cupboardContainer.add(bottomRightCorner);
 
               // Create container for product display areas
               const productContainer = this.add.container(0, 0);
@@ -465,7 +667,6 @@ export default function InnerBuilding() {
               for (let i = 0; i < shelfCount; i++) {
                 const shelfY = -cupboardHeight / 2 + frameThickness + (shelfHeight * i) + shelfHeight / 2;
                 const shelfTop = shelfY - shelfThickness / 2;
-                const shelfBottom = shelfY + shelfThickness / 2;
 
                 // Create 4 product slots per shelf
                 const slotWidth = (cupboardWidth - frameThickness * 2) / 4;
@@ -508,8 +709,9 @@ export default function InnerBuilding() {
               }
 
               // Store reference to cupboard container for product rendering
-              (window as { cupboards?: Array<any> }).cupboards = (window as { cupboards?: Array<any> }).cupboards || [];
-              (window as { cupboards?: Array<any> }).cupboards.push({
+              const cupboards = (window as { cupboards?: Array<any> }).cupboards || [];
+              (window as { cupboards?: Array<any> }).cupboards = cupboards;
+              cupboards.push({
                 shopId: obj.shopId,
                 container: productContainer,
                 productAreas: productAreas
@@ -519,8 +721,39 @@ export default function InnerBuilding() {
 
           // Add passport for indoor scene
           const passportSize = 100;
-          const startX = width / 2;
-          const startY = height / 2;
+          // Use stored indoor position if available, otherwise spawn 30px in front of the exit door
+          let startX, startY;
+          if (indoorPosition.x !== 0 || indoorPosition.y !== 0) {
+            startX = indoorPosition.x;
+            startY = indoorPosition.y;
+          } else if (exitDoor) {
+            // Spawn 30px in front of the door, accounting for rotation
+            const doorRotation = exitDoor.rotation || 0;
+            const spawnDistance = exitDoor.width / 2 + passportSize / 2 + 30;
+
+            // Calculate spawn position based on door rotation
+            if (doorRotation === 0) {
+              // Door facing right (default) - spawn to the left
+              startX = exitDoor.position.x - spawnDistance;
+              startY = exitDoor.position.y;
+            } else if (doorRotation === 1.5708) {
+              // Door rotated 90 degrees (facing down) - spawn above
+              startX = exitDoor.position.x;
+              startY = exitDoor.position.y - spawnDistance;
+            } else if (doorRotation === -1.5708) {
+              // Door rotated -90 degrees (facing up) - spawn below
+              startX = exitDoor.position.x;
+              startY = exitDoor.position.y + spawnDistance;
+            } else {
+              // Generic rotation calculation
+              startX = exitDoor.position.x - Math.cos(doorRotation) * spawnDistance;
+              startY = exitDoor.position.y - Math.sin(doorRotation) * spawnDistance;
+            }
+          } else {
+            // Fallback to center of room
+            startX = width / 2;
+            startY = height / 2;
+          }
           const passport = this.add.container(startX, startY);
           passport.setDepth(1000);
 
@@ -528,32 +761,186 @@ export default function InnerBuilding() {
           (window as { passport?: Phaser.GameObjects.Container }).passport = passport;
 
           // Create exit door if specified in config
-          let exitDoorRect: Phaser.GameObjects.Rectangle;
+          let exitDoorRect: Phaser.GameObjects.Container;
           if (exitDoor) {
-            exitDoorRect = this.add.rectangle(
-              exitDoor.position.x,
-              exitDoor.position.y,
-              exitDoor.width,
-              exitDoor.height,
-              0x8B4513
+            // Create realistic door with frame and details
+            const doorWidth = exitDoor.width;
+            const doorHeight = exitDoor.height;
+            const doorX = exitDoor.position.x;
+            const doorY = exitDoor.position.y;
+            const doorRotation = exitDoor.rotation || 0;
+
+            exitDoorRect = this.add.container(doorX, doorY);
+            exitDoorRect.setRotation(doorRotation);
+
+            // Door colors
+            const doorColor = 0x5D4037;
+            const doorFrameColor = 0x3E2723;
+            const doorLightColor = 0x8D6E63;
+            const handleColor = 0xFFD700;
+
+            // Door frame (outer)
+            const frameThickness = 10;
+            const doorFrame = this.add.rectangle(
+              0,
+              0,
+              doorWidth + frameThickness * 2,
+              doorHeight + frameThickness * 2,
+              doorFrameColor
             );
-            exitDoorRect.setOrigin(0.5, 0.5);
-            exitDoorRect.setStrokeStyle(2, 0x5D3A1A);
+            doorFrame.setOrigin(0.5, 0.5);
+            doorFrame.setDepth(98);
+            exitDoorRect.add(doorFrame);
+
+            // Main door panel
+            const doorPanel = this.add.rectangle(
+              0,
+              0,
+              doorWidth,
+              doorHeight,
+              doorColor
+            );
+            doorPanel.setOrigin(0.5, 0.5);
+            doorPanel.setDepth(99);
+            exitDoorRect.add(doorPanel);
+
+            // Add wood grain texture to door
+            const doorGrain = this.add.graphics();
+            doorGrain.lineStyle(1, doorLightColor, 0.15);
+            doorGrain.setDepth(100);
+            const grainSpacing = 8;
+            for (let y = -doorHeight / 2 + 10; y < doorHeight / 2 - 10; y += grainSpacing) {
+              doorGrain.beginPath();
+              doorGrain.moveTo(-doorWidth / 2 + 10, y);
+              doorGrain.lineTo(doorWidth / 2 - 10, y);
+              doorGrain.strokePath();
+            }
+            exitDoorRect.add(doorGrain);
+
+            // Door inner frame (panels)
+            const innerFrameThickness = 4;
+            const panelMargin = 15;
+
+            // Top panel frame
+            const topPanelFrame = this.add.rectangle(
+              0,
+              -doorHeight / 4,
+              doorWidth - panelMargin * 2,
+              innerFrameThickness,
+              doorLightColor
+            );
+            topPanelFrame.setOrigin(0.5, 0.5);
+            topPanelFrame.setDepth(100);
+            exitDoorRect.add(topPanelFrame);
+
+            // Bottom panel frame
+            const bottomPanelFrame = this.add.rectangle(
+              0,
+              doorHeight / 4,
+              doorWidth - panelMargin * 2,
+              innerFrameThickness,
+              doorLightColor
+            );
+            bottomPanelFrame.setOrigin(0.5, 0.5);
+            bottomPanelFrame.setDepth(100);
+            exitDoorRect.add(bottomPanelFrame);
+
+            // Vertical panel divider
+            const verticalDivider = this.add.rectangle(
+              0,
+              0,
+              innerFrameThickness,
+              doorHeight - panelMargin * 2,
+              doorLightColor
+            );
+            verticalDivider.setOrigin(0.5, 0.5);
+            verticalDivider.setDepth(100);
+            exitDoorRect.add(verticalDivider);
+
+            // Door handle
+            const handleSize = 8;
+            const handleX = doorWidth / 2 - 20;
+            const handle = this.add.rectangle(
+              handleX,
+              0,
+              handleSize,
+              handleSize * 2,
+              handleColor
+            );
+            handle.setOrigin(0.5, 0.5);
+            handle.setDepth(101);
+            exitDoorRect.add(handle);
+
+            // Handle glow effect
+            const handleGlow = this.add.rectangle(
+              handleX,
+              0,
+              handleSize + 4,
+              handleSize * 2 + 4,
+              handleColor,
+              0.3
+            );
+            handleGlow.setOrigin(0.5, 0.5);
+            handleGlow.setDepth(100);
+            exitDoorRect.add(handleGlow);
+
+            // Add subtle animation to handle glow
+            this.tweens.add({
+              targets: handleGlow,
+              alpha: 0.5,
+              duration: 1500,
+              yoyo: true,
+              repeat: -1,
+              ease: 'Sine.easeInOut'
+            });
+
+            // Add door shadow for depth
+            const doorShadow = this.add.rectangle(
+              3,
+              3,
+              doorWidth + frameThickness * 2,
+              doorHeight + frameThickness * 2,
+              0x000000,
+              0.2
+            );
+            doorShadow.setOrigin(0.5, 0.5);
+            doorShadow.setDepth(97);
+            exitDoorRect.add(doorShadow);
+
             exitDoorRect.setDepth(100);
+
+            // Add subtle door movement animation (slight breathing effect)
+            this.tweens.add({
+              targets: exitDoorRect,
+              scaleX: 1.02,
+              duration: 2000,
+              yoyo: true,
+              repeat: -1,
+              ease: 'Sine.easeInOut'
+            });
           } else {
             // Fallback to default exit door position
-            exitDoorRect = this.add.rectangle(
-              width - 75,
-              height / 2,
-              150,
-              20,
-              0x8B4513
+            exitDoorRect = this.add.container(width - 75, height / 2);
+
+            const doorWidth = 150;
+            const doorHeight = 20;
+            const doorColor = 0x8B4513;
+
+            const doorPanel = this.add.rectangle(
+              0,
+              0,
+              doorWidth,
+              doorHeight,
+              doorColor
             );
-            exitDoorRect.setOrigin(0.5, 0.5);
-            exitDoorRect.setStrokeStyle(2, 0x5D3A1A);
+            doorPanel.setOrigin(0.5, 0.5);
+            doorPanel.setStrokeStyle(2, 0x5D3A1A);
+            doorPanel.setDepth(100);
+            exitDoorRect.add(doorPanel);
+
             exitDoorRect.setDepth(100);
           }
-          (window as { exitDoor?: Phaser.GameObjects.Rectangle }).exitDoor = exitDoorRect;
+          (window as { exitDoor?: Phaser.GameObjects.Container }).exitDoor = exitDoorRect;
 
           // Movement settings
           const speed = 20;
@@ -568,6 +955,18 @@ export default function InnerBuilding() {
           this.cameras.main.setZoom(1);
           this.cameras.main.centerOn(passport.x, passport.y);
           this.cameras.main.startFollow(passport, true, 0.05, 0.05);
+
+          // Broadcast initial position to React after camera is set up
+          window.dispatchEvent(
+            new CustomEvent('passportPositionUpdate', {
+              detail: {
+                x: passport.x,
+                y: passport.y,
+                cameraX: this.cameras.main.scrollX,
+                cameraY: this.cameras.main.scrollY,
+              },
+            })
+          );
 
           let targetX: number | null = null;
           let targetY: number | null = null;
@@ -585,17 +984,6 @@ export default function InnerBuilding() {
               targetX = Phaser.Math.Clamp(pointer.worldX, minX, maxX);
               targetY = Phaser.Math.Clamp(pointer.worldY, minY, maxY);
             }
-          });
-
-          // Scroll wheel handler for passport movement
-          this.input.on('wheel', (pointer: Phaser.Input.Pointer, gameObjects: Phaser.GameObjects.GameObject[], deltaX: number, deltaY: number, deltaZ: number) => {
-            const scrollSpeed = 10;
-            // Clear any existing click-to-move target
-            targetX = null;
-            targetY = null;
-            // Apply scroll movement
-            passport.x = Phaser.Math.Clamp(passport.x - deltaX * scrollSpeed, minX, maxX);
-            passport.y = Phaser.Math.Clamp(passport.y - deltaY * scrollSpeed, minY, maxY);
           });
 
           // Update loop for movement
@@ -696,6 +1084,8 @@ export default function InnerBuilding() {
               if (canMove) {
                 passport.x = newX;
                 passport.y = newY;
+                // Update indoor position in store
+                setIndoorPosition({ x: newX, y: newY });
               } else if (isColliding && collisionObj) {
                 const now = this.time.now;
                 // Only bounce if cooldown has passed
@@ -759,32 +1149,22 @@ export default function InnerBuilding() {
               window.dispatchEvent(positionUpdate);
 
               // Check exit door collision
-              const exitDoorRef = (window as { exitDoor?: Phaser.GameObjects.Rectangle }).exitDoor;
+              const exitDoorRef = (window as { exitDoor?: Phaser.GameObjects.Container }).exitDoor;
+              const setShowDoorModal = (window as { setShowDoorModal?: (show: boolean) => void }).setShowDoorModal;
               if (exitDoorRef) {
                 const doorBounds = exitDoorRef.getBounds();
                 if (Phaser.Geom.Rectangle.Contains(doorBounds, passport.x, passport.y)) {
-                  // Play door sound
-                  playSoundWithFallback(this, 'opening_door', 0.5);
-
-                  // Show loading overlay
-                  const setIsLoadingRef = (window as { setIsLoadingRef?: { current: (loading: boolean) => void } }).setIsLoadingRef;
-                  if (setIsLoadingRef) setIsLoadingRef.current(true);
-
-                  setCurrentScene('outdoor');
-                  // Return in front of the building (position saved on entry)
-                  if (doorPosition) {
-                    setOutdoorPosition({
-                      x: doorPosition.x,
-                      y: doorPosition.y
-                    });
-                  } else {
-                    // Fallback to default if no door position saved
-                    setOutdoorPosition({ x: 5000, y: 5000 });
+                  // Only show modal if not already showing
+                  const showDoorModal = (window as { showDoorModal?: boolean }).showDoorModal;
+                  if (!showDoorModal && setShowDoorModal) {
+                    // Play door sound
+                    playSoundWithFallback(this, 'opening_door', 0.5);
+                    // Show modal
+                    setShowDoorModal(true);
+                    // Move passport back slightly to prevent continuous collision
+                    passport.x = newX - dx;
+                    passport.y = newY - dy;
                   }
-
-                  setTimeout(() => {
-                    navigate('/world');
-                  }, 500);
                 }
               }
             }
@@ -814,7 +1194,7 @@ export default function InnerBuilding() {
         gameRef.current = null;
       }
     };
-  }, [sceneName, navigate, setCurrentScene, doorPosition, setOutdoorPosition, user]);
+  }, [sceneName, navigate, setCurrentScene, doorPosition, setOutdoorPosition, setIndoorPosition, setIndoorSceneName, user]);
 
   // Listen for passport position updates
   useEffect(() => {
@@ -827,8 +1207,10 @@ export default function InnerBuilding() {
     window.addEventListener('passportPositionUpdate', handlePositionUpdate);
     return () => {
       window.removeEventListener('passportPositionUpdate', handlePositionUpdate);
+      // Reset indoor position when leaving the building
+      setIndoorPosition({ x: 0, y: 0 });
     };
-  }, []);
+  }, [setIndoorPosition]);
 
   return (
     <div className="relative w-full h-full flex items-center justify-center bg-gray-900">
@@ -850,9 +1232,298 @@ export default function InnerBuilding() {
           displayName={user?.displayName || user?.username}
         />
       </div>
+
+      {/* Menu Button */}
+      <button
+        onClick={() => setIsMenuOpen(true)}
+        className="absolute top-4 right-4 z-50 bg-gray-800 hover:bg-gray-700 text-white p-3 rounded-lg shadow-lg transition-colors"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+      </button>
+
+      {/* Menu Overlay */}
+      {isMenuOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
+          <div className="bg-gray-800 rounded-xl p-8 max-w-md w-full mx-4 shadow-2xl">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-white">Menu</h2>
+              <button
+                onClick={() => setIsMenuOpen(false)}
+                className="text-gray-400 hover:text-white transition-colors"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <button
+                onClick={() => setActiveOverlay('help')}
+                className="flex items-center gap-4 p-4 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors text-left"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-blue-400"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+                <span className="text-white text-lg">Help</span>
+              </button>
+
+              <button
+                onClick={() => setActiveOverlay('settings')}
+                className="flex items-center gap-4 p-4 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors text-left"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-green-400"
+                >
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                </svg>
+                <span className="text-white text-lg">Settings</span>
+              </button>
+
+              <button
+                onClick={() => setActiveOverlay('reportBug')}
+                className="flex items-center gap-4 p-4 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors text-left"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-red-400"
+                >
+                  <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+                </svg>
+                <span className="text-white text-lg">Report Bug</span>
+              </button>
+
+              <button
+                onClick={() => setIsMenuOpen(false)}
+                className="flex items-center gap-4 p-4 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors text-left"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-yellow-400"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                <span className="text-white text-lg">Back</span>
+              </button>
+
+              <button
+                onClick={() => navigate(ROUTES.home)}
+                className="flex items-center gap-4 p-4 bg-red-700 hover:bg-red-600 rounded-lg transition-colors text-left"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+                <span className="text-white text-lg">Exit 2D World</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sub-overlays */}
+      {activeOverlay === 'help' && (
+        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-[60]">
+          <div className="bg-gray-800 rounded-xl p-8 max-w-md w-full mx-4 shadow-2xl">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-white">Help</h2>
+              <button
+                onClick={() => setActiveOverlay(null)}
+                className="text-gray-400 hover:text-white transition-colors"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+            <div className="text-gray-300 space-y-4">
+              <p>Use arrow keys or click to move your passport.</p>
+              <p>Click on doors to enter buildings.</p>
+              <p>Use the scroll wheel to navigate.</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeOverlay === 'settings' && (
+        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-[60]">
+          <div className="bg-gray-800 rounded-xl p-8 max-w-md w-full mx-4 shadow-2xl">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-white">Settings</h2>
+              <button
+                onClick={() => setActiveOverlay(null)}
+                className="text-gray-400 hover:text-white transition-colors"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+            <div className="text-gray-300">
+              <p>Settings coming soon...</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeOverlay === 'reportBug' && (
+        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-[60]">
+          <div className="bg-gray-800 rounded-xl p-8 max-w-md w-full mx-4 shadow-2xl">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-white">Report Bug</h2>
+              <button
+                onClick={() => setActiveOverlay(null)}
+                className="text-gray-400 hover:text-white transition-colors"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+            <div className="text-gray-300">
+              <p>Bug reporting coming soon...</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Door Exit Modal */}
+      {showDoorModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-[70]">
+          <div className="bg-gray-800 rounded-xl p-8 max-w-sm w-full mx-4 shadow-2xl">
+            <h2 className="text-2xl font-bold text-white mb-6 text-center">Leave Building?</h2>
+            <div className="flex flex-col gap-3">
+              <button
+                onClick={handleLeaveBuilding}
+                className="w-full py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors font-semibold"
+              >
+                Leave Building
+              </button>
+              <button
+                onClick={() => setShowDoorModal(false)}
+                className="w-full py-3 bg-gray-600 hover:bg-gray-700 text-white rounded-lg transition-colors font-semibold"
+              >
+                Stay
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {isLoading && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="text-white text-2xl">Loading...</div>
+          <div className="text-white text-2xl flex flex-col items-center gap-4">
+            <div className="w-12 h-12 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
+            <div>Loading...</div>
+          </div>
         </div>
       )}
     </div>

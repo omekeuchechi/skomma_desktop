@@ -88,6 +88,7 @@ export interface BuildingSceneConfig {
     position: Position;
     width: number;
     height: number;
+    rotation?: number; // Rotation in radians
   };
 }
 

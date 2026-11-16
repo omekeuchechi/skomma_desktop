@@ -23,14 +23,14 @@ export const PASSPORT_SIZE = 100;
  * Creates a door for every building in the plot, positioned absolutely in the world
  * @param scene - Phaser scene instance
  * @param config - Plot configuration object
- * @returns Array of door rectangles
+ * @returns Array of door containers
  */
 export function createPlotDoors(
   scene: Phaser.Scene,
   config: PlotConfig
-): Phaser.GameObjects.Rectangle[] {
+): Phaser.GameObjects.Container[] {
   const { position, buildingRoofs } = config;
-  const doors: Phaser.GameObjects.Rectangle[] = [];
+  const doors: Phaser.GameObjects.Container[] = [];
 
   buildingRoofs.forEach((building) => {
     if (!building.hasDoor || !building.doorPosition) return;

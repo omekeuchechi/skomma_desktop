@@ -6,11 +6,13 @@ import { Badge } from '@components/Badge';
 import { healthCheck } from '@services/api';
 import { useAuth } from '@hooks/useAuth';
 import { useUiStore } from '@stores/uiStore';
+import { useWorldPositionStore } from '@stores/worldPositionStore';
 import { ROUTES } from '@constants/index';
 
 export function Home() {
   const { user } = useAuth();
   const { world } = useUiStore();
+  const { currentScene, indoorSceneName } = useWorldPositionStore();
   const health = useQuery({ queryKey: ['health'], queryFn: healthCheck });
 
   return (
@@ -23,7 +25,7 @@ export function Home() {
           <p className="mt-1 text-surface-400">Your 2D live stream world is ready to explore.</p>
         </div>
         <div className="flex gap-2">
-          <Link to={ROUTES.world}>
+          <Link to={currentScene === 'indoor' && indoorSceneName ? `/inner-building/${indoorSceneName}` : ROUTES.world}>
             <Button>Enter the World</Button>
           </Link>
         </div>

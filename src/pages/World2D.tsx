@@ -8,6 +8,7 @@ import { PlotManager } from '@world/building/plotManager';
 import PassportWithMode from '@components/PassportWithMode';
 import MiniMap from '@components/MiniMap';
 import { shopAssignmentService } from '@/shop/services/shopAssignment';
+import { ROUTES } from '@constants/index';
 
 const PASSPORT_SIZE = 100;
 
@@ -20,12 +21,18 @@ export default function World2D() {
   const setCurrentScene = useWorldPositionStore((s) => s.setCurrentScene);
   const setDoorPosition = useWorldPositionStore((s) => s.setDoorPosition);
   const outdoorPosition = useWorldPositionStore((s) => s.outdoorPosition);
+  const doorPosition = useWorldPositionStore((s) => s.doorPosition);
+  const setIndoorSceneName = useWorldPositionStore((s) => s.setIndoorSceneName);
   const user = useAuthStore((s) => s.user);
 
   const [passportPosition, setPassportPosition] = useState({ x: 2000, y: 2000 });
   const [cameraPosition, setCameraPosition] = useState({ x: 0, y: 0 });
   const [plotPositions, setPlotPositions] = useState<Array<{ x: number; y: number; width: number; height: number }>>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [activeOverlay, setActiveOverlay] = useState<string | null>(null);
+  const [showDoorModal, setShowDoorModal] = useState(false);
+  const [pendingDoorEntry, setPendingDoorEntry] = useState<{ sceneName: string; isShop?: boolean; shopId?: string } | null>(null);
   const setIsLoadingRef = useRef(setIsLoading);
   const gameRef = useRef<Phaser.Game | null>(null);
   const gameInitializedRef = useRef(false);
@@ -37,13 +44,42 @@ export default function World2D() {
     setIsLoadingRef.current = setIsLoading;
   }, [setIsLoading]);
 
-  // Update spawn position when the stored outdoor position changes
-  // (e.g., after returning from a building).
+  // Expose door modal state to Phaser scene
   useEffect(() => {
+    (window as { showDoorModal?: boolean; setShowDoorModal?: (show: boolean) => void }).showDoorModal = showDoorModal;
+    (window as { showDoorModal?: boolean; setShowDoorModal?: (show: boolean) => void }).setShowDoorModal = setShowDoorModal;
+    (window as { pendingDoorEntry?: any; setPendingDoorEntry?: (entry: any) => void }).pendingDoorEntry = pendingDoorEntry;
+    (window as { pendingDoorEntry?: any; setPendingDoorEntry?: (entry: any) => void }).setPendingDoorEntry = setPendingDoorEntry;
+  }, [showDoorModal, pendingDoorEntry]);
+
+  // Handle entering a building
+  const handleEnterBuilding = () => {
+    if (pendingDoorEntry) {
+      setShowDoorModal(false);
+      setIsLoading(true);
+      setTimeout(() => {
+        navigate(`/inner-building/${pendingDoorEntry.sceneName}`);
+      }, 500);
+    }
+  };
+
+  // Update spawn position based on the last scene
+  useEffect(() => {
+    // Set current scene to outdoor when World2D loads
+    setCurrentScene('outdoor');
+    setIndoorSceneName(null);
+
+    // Use stored outdoor position if available (user was in outdoor last)
+    // Otherwise use door position if coming from indoor
     if (outdoorPosition.x !== 0 || outdoorPosition.y !== 0) {
       initialPositionRef.current = outdoorPosition;
+    } else if (doorPosition) {
+      initialPositionRef.current = doorPosition;
+    } else {
+      // Default spawn position
+      initialPositionRef.current = { x: 2000, y: 2000 };
     }
-  }, [outdoorPosition]);
+  }, [outdoorPosition, doorPosition, setCurrentScene, setIndoorSceneName]);
 
   // Load shop assignments when user is authenticated
   useEffect(() => {
@@ -169,10 +205,13 @@ export default function World2D() {
             passport,
             PASSPORT_SIZE,
             {
-              onDoorEnter: (sceneName: string, _isShop?: boolean, _shopId?: string) => {
-                setTimeout(() => {
-                  navigate(`/inner-building/${sceneName}`);
-                }, 500);
+              onDoorEnter: (sceneName: string, isShop?: boolean, shopId?: string) => {
+                const setShowDoorModal = (window as { setShowDoorModal?: (show: boolean) => void }).setShowDoorModal;
+                const setPendingDoorEntry = (window as { setPendingDoorEntry?: (entry: any) => void }).setPendingDoorEntry;
+                if (setShowDoorModal && setPendingDoorEntry) {
+                  setPendingDoorEntry({ sceneName, isShop, shopId });
+                  setShowDoorModal(true);
+                }
               },
               onLoadingStart: () => {
                 setIsLoadingRef.current(true);
@@ -305,7 +344,7 @@ export default function World2D() {
       gameInitializedRef.current = false;
     };
     // `user` intentionally not in deps — read via useAuthStore.getState().
-  }, [navigate, setOutdoorPosition, setCurrentScene, setDoorPosition]);
+  }, [navigate, setOutdoorPosition, setCurrentScene, setDoorPosition, setIndoorSceneName]);
 
   return (
     <div className="relative w-screen h-screen overflow-hidden">
@@ -334,6 +373,294 @@ export default function World2D() {
         />
       </div>
 
+      {/* Menu Button */}
+      <button
+        onClick={() => setIsMenuOpen(true)}
+        className="absolute top-4 right-4 z-50 bg-gray-800 hover:bg-gray-700 text-white p-3 rounded-lg shadow-lg transition-colors"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+      </button>
+
+      {/* Menu Overlay */}
+      {isMenuOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
+          <div className="bg-gray-800 rounded-xl p-8 max-w-md w-full mx-4 shadow-2xl">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-white">Menu</h2>
+              <button
+                onClick={() => setIsMenuOpen(false)}
+                className="text-gray-400 hover:text-white transition-colors"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <button
+                onClick={() => setActiveOverlay('help')}
+                className="flex items-center gap-4 p-4 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors text-left"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-blue-400"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+                <span className="text-white text-lg">Help</span>
+              </button>
+
+              <button
+                onClick={() => setActiveOverlay('settings')}
+                className="flex items-center gap-4 p-4 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors text-left"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-green-400"
+                >
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                </svg>
+                <span className="text-white text-lg">Settings</span>
+              </button>
+
+              <button
+                onClick={() => setActiveOverlay('reportBug')}
+                className="flex items-center gap-4 p-4 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors text-left"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-red-400"
+                >
+                  <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+                </svg>
+                <span className="text-white text-lg">Report Bug</span>
+              </button>
+
+              <button
+                onClick={() => setIsMenuOpen(false)}
+                className="flex items-center gap-4 p-4 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors text-left"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-yellow-400"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                <span className="text-white text-lg">Back</span>
+              </button>
+
+              <button
+                onClick={() => navigate(ROUTES.home)}
+                className="flex items-center gap-4 p-4 bg-red-700 hover:bg-red-600 rounded-lg transition-colors text-left"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+                <span className="text-white text-lg">Exit 2D World</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sub-overlays */}
+      {activeOverlay === 'help' && (
+        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-[60]">
+          <div className="bg-gray-800 rounded-xl p-8 max-w-md w-full mx-4 shadow-2xl">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-white">Help</h2>
+              <button
+                onClick={() => setActiveOverlay(null)}
+                className="text-gray-400 hover:text-white transition-colors"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+            <div className="text-gray-300 space-y-4">
+              <p>Use arrow keys or click to move your passport.</p>
+              <p>Click on doors to enter buildings.</p>
+              <p>Use the scroll wheel to navigate.</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeOverlay === 'settings' && (
+        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-[60]">
+          <div className="bg-gray-800 rounded-xl p-8 max-w-md w-full mx-4 shadow-2xl">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-white">Settings</h2>
+              <button
+                onClick={() => setActiveOverlay(null)}
+                className="text-gray-400 hover:text-white transition-colors"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+            <div className="text-gray-300">
+              <p>Settings coming soon...</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeOverlay === 'reportBug' && (
+        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-[60]">
+          <div className="bg-gray-800 rounded-xl p-8 max-w-md w-full mx-4 shadow-2xl">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-white">Report Bug</h2>
+              <button
+                onClick={() => setActiveOverlay(null)}
+                className="text-gray-400 hover:text-white transition-colors"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+            <div className="text-gray-300">
+              <p>Bug reporting coming soon...</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Door Entry Modal */}
+      {showDoorModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-[70]">
+          <div className="bg-gray-800 rounded-xl p-8 max-w-sm w-full mx-4 shadow-2xl">
+            <h2 className="text-2xl font-bold text-white mb-6 text-center">Enter Building?</h2>
+            <div className="flex flex-col gap-3">
+              <button
+                onClick={handleEnterBuilding}
+                className="w-full py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors font-semibold"
+              >
+                Enter Building
+              </button>
+              <button
+                onClick={() => {
+                  setShowDoorModal(false);
+                  setPendingDoorEntry(null);
+                }}
+                className="w-full py-3 bg-gray-600 hover:bg-gray-700 text-white rounded-lg transition-colors font-semibold"
+              >
+                Stay Outside
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Mini-Map */}
       <MiniMap
         playerPosition={passportPosition}
@@ -343,7 +670,10 @@ export default function World2D() {
 
       {isLoading && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="text-white text-2xl">Loading...</div>
+          <div className="text-white text-2xl flex flex-col items-center gap-4">
+            <div className="w-12 h-12 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
+            <div>Loading...</div>
+          </div>
         </div>
       )}
     </div>
