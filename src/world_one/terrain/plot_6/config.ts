@@ -18,7 +18,7 @@ export const plot_6Config: PlotConfig = {
       hasDoor: true,
       doorPosition: { x: 0, y: 140 },
       doorImage: '',
-      sceneName: 'plot_6_small_1'
+      sceneName: 'plot_6_building_1'
     }
   ],
   objCollision: [true],

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { PlotConfig, Position, BuildingRoof } from '../types/index';
 import { createDoor } from '../services/doorService';
+import { shopAssignmentService } from '@/shop/services/shopAssignment';
 
 /**
  * Door dimensions used for every building in the plot
@@ -37,12 +38,23 @@ export function createPlotDoors(
     const absoluteDoorX = position.x + building.position.x + building.doorPosition.x;
     const absoluteDoorY = position.y + building.position.y + building.doorPosition.y;
 
+    // Get dynamic shopId if this is a shop building
+    let dynamicShopId = building.shopId;
+    if (building.isShop && building.sceneName) {
+      const assignedShopId = shopAssignmentService.getShopIdForBuilding(building.sceneName);
+      if (assignedShopId) {
+        dynamicShopId = assignedShopId;
+      }
+    }
+
     const door = createDoor(scene, {
       position: { x: absoluteDoorX, y: absoluteDoorY },
       width: DOOR_WIDTH,
       height: DOOR_HEIGHT,
       sceneName: building.sceneName as string,
-      soundKey: 'opening_door'
+      soundKey: 'opening_door',
+      isShop: building.isShop,
+      shopId: dynamicShopId
     });
     door.setDepth(20);
     doors.push(door);

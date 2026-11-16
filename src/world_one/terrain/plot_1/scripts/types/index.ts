@@ -27,6 +27,8 @@ export interface BuildingRoof {
   doorPosition?: Position;
   doorImage?: string;
   sceneName?: string; // Scene to load when entering through door
+  isShop?: boolean; // True if this building is a shop
+  shopId?: string; // Shop ID if this is a shop
 }
 
 export interface SoundConfig {
@@ -61,11 +63,17 @@ export interface Door {
 }
 
 export interface IndoorObject {
-  image: string;
+  type?: 'image' | 'furniture' | 'cupboard';
+  image?: string;
   position: Position;
   width: number;
   height: number;
   collision?: boolean;
+  collisionPadding?: number; // Extra padding around collision area in pixels
+  color?: string; // For furniture type
+  rotation?: number; // Rotation in radians
+  isShop?: boolean; // For cupboard type - indicates this is a shop display
+  shopId?: string; // For cupboard type - shop ID to display products
 }
 
 export interface BuildingSceneConfig {
@@ -73,6 +81,7 @@ export interface BuildingSceneConfig {
   width: number;
   height: number;
   floorTexture?: string;
+  floorColor?: string;
   objects: IndoorObject[];
   background?: string;
   exitDoor?: {

@@ -32,7 +32,7 @@ export interface PlotPosition {
 }
 
 export interface PlotManagerCallbacks {
-  onDoorEnter: (sceneName: string) => void;
+  onDoorEnter: (sceneName: string, isShop?: boolean, shopId?: string) => void;
   onLoadingStart: () => void;
   onPositionUpdate: (x: number, y: number) => void;
 }
@@ -312,8 +312,15 @@ export class PlotManager {
     if (overlappingDoor && overlappingDoor !== this.activeDoor) {
       this.activeDoor = overlappingDoor;
 
-      checkDoorCollision(this.passport, overlappingDoor, this.scene, (sceneName: string) => {
+      checkDoorCollision(this.passport, overlappingDoor, this.scene, (sceneName: string, doorPosition?: { x: number; y: number }, isShop?: boolean, shopId?: string) => {
         this.callbacks.onLoadingStart();
+
+        // Check if this is a shop
+        if (isShop && shopId) {
+          // For shops, navigate to shop scene with dynamic shopId
+          this.callbacks.onDoorEnter(`shop_${shopId}`, true, shopId);
+          return;
+        }
 
         // Find the plot config that contains this scene name
         const config = allConfigsIncludingPlot1.find((plotConfig) =>
@@ -327,7 +334,7 @@ export class PlotManager {
           }
         }
 
-        this.callbacks.onDoorEnter(sceneName);
+        this.callbacks.onDoorEnter(sceneName, false, undefined);
       });
     } else if (!overlappingDoor) {
       this.activeDoor = null;

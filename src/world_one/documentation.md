@@ -179,7 +179,7 @@ const plotConfig = {
       hasDoor: true,
       doorPosition: { x: 0, y: 75 },
       doorImage: 'door.png',
-      sceneName: 'duplex_indoor'
+      sceneName: 'plot_1_building_1'
     }
   ],
   objCollision: [true],
@@ -195,7 +195,7 @@ import { checkDoorEntry } from './buildings_scenes';
 
 // In update loop
 if (checkDoorEntry(passportPosition, doorPosition)) {
-  loadIndoorScene('duplex_indoor');
+  loadIndoorScene('plot_1_building_1');
 }
 ```
 
@@ -204,7 +204,7 @@ if (checkDoorEntry(passportPosition, doorPosition)) {
 import { createBuildingScene } from './buildings_scenes';
 
 const indoorConfig = {
-  sceneName: 'duplex_indoor',
+  sceneName: 'plot_1_building_1',
   width: 800,
   height: 600,
   floorTexture: 'tiles',

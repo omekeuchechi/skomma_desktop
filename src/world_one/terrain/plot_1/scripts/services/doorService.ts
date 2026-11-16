@@ -6,6 +6,8 @@ export interface DoorConfig {
   height: number;
   sceneName: string; // Indoor scene to load
   soundKey?: string; // Sound to play on entry
+  isShop?: boolean; // Whether this door leads to a shop
+  shopId?: string; // Dynamic shop ID from user assignment
 }
 
 /**
@@ -15,7 +17,7 @@ export function createDoor(
   scene: Phaser.Scene,
   config: DoorConfig
 ): Phaser.GameObjects.Rectangle {
-  const { position, width, height, sceneName, soundKey } = config;
+  const { position, width, height, sceneName, soundKey, isShop, shopId } = config;
 
   // Create door as a rectangle (visual representation)
   const door = scene.add.rectangle(
@@ -33,6 +35,8 @@ export function createDoor(
   door.setData('sceneName', sceneName);
   door.setData('soundKey', soundKey || 'opening_door');
   door.setData('hasPlayedSound', false);
+  door.setData('isShop', isShop || false);
+  door.setData('shopId', shopId || null);
 
   return door;
 }
@@ -44,7 +48,7 @@ export function checkDoorCollision(
   passport: Phaser.GameObjects.Container,
   door: Phaser.GameObjects.Rectangle,
   scene: Phaser.Scene,
-  onEnterScene: (sceneName: string, doorPosition?: { x: number; y: number }) => void
+  onEnterScene: (sceneName: string, doorPosition?: { x: number; y: number }, isShop?: boolean, shopId?: string) => void
 ): boolean {
   const passportBounds = passport.getBounds();
   const doorBounds = door.getBounds();
@@ -82,8 +86,10 @@ export function checkDoorCollision(
 
     // Load indoor scene
     const sceneName = door.getData('sceneName');
+    const isShop = door.getData('isShop');
+    const shopId = door.getData('shopId');
     if (sceneName) {
-      onEnterScene(sceneName, { x: door.x, y: door.y });
+      onEnterScene(sceneName, { x: door.x, y: door.y }, isShop, shopId);
     }
 
     return true;

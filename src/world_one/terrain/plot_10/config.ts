@@ -18,7 +18,7 @@ export const plot_10Config: PlotConfig = {
       hasDoor: true,
       doorPosition: { x: 0, y: 155 },
       doorImage: '',
-      sceneName: 'plot_10_duplex_1'
+      sceneName: 'plot_10_building_1'
     }
   ],
   objCollision: [true],

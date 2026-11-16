@@ -1,80 +1,188 @@
 import type { BuildingSceneConfig } from './scripts/types/index';
 
-export const duplexIndoorConfig: BuildingSceneConfig = {
-  sceneName: 'duplex_indoor',
-  width: window.innerWidth,
-  height: window.innerHeight,
-  floorTexture: 'tiles',
+const INDOOR_WORLD_WIDTH = 2000;
+const INDOOR_WORLD_HEIGHT = 2000;
+
+export const plot1Building1Config: BuildingSceneConfig = {
+  sceneName: 'plot_1_building_1',
+  width: INDOOR_WORLD_WIDTH,
+  height: INDOOR_WORLD_HEIGHT,
+  floorColor: '#d4a574', // this can be a color or a texture (floorTexture: 'tiles')
   objects: [
     {
-      image: 'table',
-      position: { x: window.innerWidth / 2, y: window.innerHeight / 2 },
-      width: 200,
+      type: 'furniture',
+      color: '#00000f',
+      position: { x: INDOOR_WORLD_WIDTH / 8, y: INDOOR_WORLD_HEIGHT / 2 },
+      width: 500,
       height: 120,
-      collision: true
+      rotation: 1.5708, // 90 degrees in radians
+      collision: true,
+      collisionPadding: 30
+    },
+    {
+      type: 'cupboard',
+      color: '#8B4513',
+      position: { x: INDOOR_WORLD_WIDTH / 2, y: 100 },
+      width: 800,
+      height: 150,
+      collision: true,
+      collisionPadding: 30,
+      isShop: true,
+      shopId: 'plot_1_building_1_shop_1'
+    },
+    {
+      type: 'cupboard',
+      color: '#8B4513',
+      position: { x: INDOOR_WORLD_WIDTH / 2, y: INDOOR_WORLD_HEIGHT - 100 },
+      width: 800,
+      height: 150,
+      collision: true,
+      collisionPadding: 30,
+      isShop: true,
+      shopId: 'plot_1_building_1_shop_2'
     }
   ],
   background: '#ffffff',
   exitDoor: {
-    position: { x: window.innerWidth - 75, y: window.innerHeight / 2 },
+    position: { x: INDOOR_WORLD_WIDTH - 75, y: INDOOR_WORLD_HEIGHT / 2 },
     width: 150,
     height: 20
   }
 };
 
-export const duplexIndoor2Config: BuildingSceneConfig = {
-  sceneName: 'duplex_indoor2',
-  width: window.innerWidth,
-  height: window.innerHeight,
-  floorTexture: '',
-  objects: [],
+export const plot1Building2Config: BuildingSceneConfig = {
+  sceneName: 'plot_1_building_2',
+  width: INDOOR_WORLD_WIDTH,
+  height: INDOOR_WORLD_HEIGHT,
+  floorColor: '#e8d4b8',
+  objects: [
+    {
+      type: 'furniture',
+      color: '#8B4513',
+      position: { x: INDOOR_WORLD_WIDTH / 2, y: INDOOR_WORLD_HEIGHT / 2 },
+      width: 200,
+      height: 120,
+      collision: true,
+      collisionPadding: 30
+    },
+    {
+      type: 'cupboard',
+      color: '#8B4513',
+      position: { x: INDOOR_WORLD_WIDTH / 2, y: 100 },
+      width: 800,
+      height: 150,
+      collision: true,
+      collisionPadding: 30,
+      isShop: true,
+      shopId: 'plot_1_building_2_shop_1'
+    },
+    {
+      type: 'cupboard',
+      color: '#8B4513',
+      position: { x: INDOOR_WORLD_WIDTH / 2, y: INDOOR_WORLD_HEIGHT - 100 },
+      width: 800,
+      height: 150,
+      collision: true,
+      collisionPadding: 30,
+      isShop: true,
+      shopId: 'plot_1_building_2_shop_2'
+    }
+  ],
   background: '#ffffff',
   exitDoor: {
-    position: { x: window.innerWidth - 75, y: window.innerHeight / 2 },
+    position: { x: INDOOR_WORLD_WIDTH - 75, y: INDOOR_WORLD_HEIGHT / 2 },
     width: 150,
     height: 20
   }
 };
 
-export const smallBuildingIndoor1Config: BuildingSceneConfig = {
-  sceneName: 'small_building_indoor1',
-  width: window.innerWidth,
-  height: window.innerHeight,
-  floorTexture: 'tiles',
+export const plot1Building3Config: BuildingSceneConfig = {
+  sceneName: 'plot_1_building_3',
+  width: INDOOR_WORLD_WIDTH,
+  height: INDOOR_WORLD_HEIGHT,
+  floorColor: '#c9b896',
   objects: [
     {
-      image: 'table',
-      position: { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+      type: 'furniture',
+      color: '#8B4513',
+      position: { x: INDOOR_WORLD_WIDTH / 2, y: INDOOR_WORLD_HEIGHT / 2 },
       width: 200,
       height: 120,
-      collision: true
+      collision: true,
+      collisionPadding: 30
+    },
+    {
+      type: 'cupboard',
+      color: '#8B4513',
+      position: { x: INDOOR_WORLD_WIDTH / 2, y: 100 },
+      width: 800,
+      height: 150,
+      collision: true,
+      collisionPadding: 30,
+      isShop: true,
+      shopId: 'plot_1_building_3_shop_1'
+    },
+    {
+      type: 'cupboard',
+      color: '#8B4513',
+      position: { x: INDOOR_WORLD_WIDTH / 2, y: INDOOR_WORLD_HEIGHT - 100 },
+      width: 800,
+      height: 150,
+      collision: true,
+      collisionPadding: 30,
+      isShop: true,
+      shopId: 'plot_1_building_3_shop_2'
     }
   ],
   background: '#ffffff',
   exitDoor: {
-    position: { x: window.innerWidth - 75, y: window.innerHeight / 2 },
+    position: { x: INDOOR_WORLD_WIDTH - 75, y: INDOOR_WORLD_HEIGHT / 2 },
     width: 150,
     height: 20
   }
 };
 
-export const smallBuildingIndoor2Config: BuildingSceneConfig = {
-  sceneName: 'small_building_indoor2',
-  width: window.innerWidth,
-  height: window.innerHeight,
-  floorTexture: 'tiles',
+export const plot1Building4Config: BuildingSceneConfig = {
+  sceneName: 'plot_1_building_4',
+  width: INDOOR_WORLD_WIDTH,
+  height: INDOOR_WORLD_HEIGHT,
+  floorColor: '#b8a782',
   objects: [
     {
-      image: 'table',
-      position: { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+      type: 'furniture',
+      color: '#8B4513',
+      position: { x: INDOOR_WORLD_WIDTH / 2, y: INDOOR_WORLD_HEIGHT / 2 },
       width: 200,
       height: 120,
-      collision: true
+      collision: true,
+      collisionPadding: 30
+    },
+    {
+      type: 'cupboard',
+      color: '#8B4513',
+      position: { x: INDOOR_WORLD_WIDTH / 2, y: 100 },
+      width: 800,
+      height: 150,
+      collision: true,
+      collisionPadding: 30,
+      isShop: true,
+      shopId: 'plot_1_building_4_shop_1'
+    },
+    {
+      type: 'cupboard',
+      color: '#8B4513',
+      position: { x: INDOOR_WORLD_WIDTH / 2, y: INDOOR_WORLD_HEIGHT - 100 },
+      width: 800,
+      height: 150,
+      collision: true,
+      collisionPadding: 30,
+      isShop: true,
+      shopId: 'plot_1_building_4_shop_2'
     }
   ],
   background: '#ffffff',
   exitDoor: {
-    position: { x: window.innerWidth - 75, y: window.innerHeight / 2 },
+    position: { x: INDOOR_WORLD_WIDTH - 75, y: INDOOR_WORLD_HEIGHT / 2 },
     width: 150,
     height: 20
   }

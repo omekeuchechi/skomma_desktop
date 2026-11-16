@@ -7,6 +7,7 @@ import { loadWorldSounds } from '@world/audio/audioLoader';
 import { PlotManager } from '@world/building/plotManager';
 import PassportWithMode from '@components/PassportWithMode';
 import MiniMap from '@components/MiniMap';
+import { shopAssignmentService } from '@/shop/services/shopAssignment';
 
 const PASSPORT_SIZE = 100;
 
@@ -43,6 +44,15 @@ export default function World2D() {
       initialPositionRef.current = outdoorPosition;
     }
   }, [outdoorPosition]);
+
+  // Load shop assignments when user is authenticated
+  useEffect(() => {
+    if (user) {
+      shopAssignmentService.loadUserShopAssignments();
+    } else {
+      shopAssignmentService.clearAssignments();
+    }
+  }, [user]);
 
   // Listen for live position updates from Phaser to track passport position
   useEffect(() => {
@@ -159,7 +169,7 @@ export default function World2D() {
             passport,
             PASSPORT_SIZE,
             {
-              onDoorEnter: (sceneName: string) => {
+              onDoorEnter: (sceneName: string, _isShop?: boolean, _shopId?: string) => {
                 setTimeout(() => {
                   navigate(`/inner-building/${sceneName}`);
                 }, 500);

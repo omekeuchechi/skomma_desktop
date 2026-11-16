@@ -18,7 +18,7 @@ export const plot_7Config: PlotConfig = {
       hasDoor: true,
       doorPosition: { x: 0, y: 160 },
       doorImage: '',
-      sceneName: 'plot_7_duplex_1'
+      sceneName: 'plot_7_building_1'
     },
     {
       image: 'small_building_roof_1',
@@ -28,7 +28,7 @@ export const plot_7Config: PlotConfig = {
       hasDoor: true,
       doorPosition: { x: 0, y: 120 },
       doorImage: '',
-      sceneName: 'plot_7_small_1'
+      sceneName: 'plot_7_building_2'
     }
   ],
   objCollision: [true, true],
