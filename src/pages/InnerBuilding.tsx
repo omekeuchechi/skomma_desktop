@@ -25,6 +25,9 @@ export default function InnerBuilding() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeOverlay, setActiveOverlay] = useState<string | null>(null);
   const [showDoorModal, setShowDoorModal] = useState(false);
+  const [showChairModal, setShowChairModal] = useState(false);
+  const [pendingChairPosition, setPendingChairPosition] = useState<{ x: number; y: number } | null>(null);
+  const [isSeated, setIsSeated] = useState(false);
   const setIsLoadingRef = useRef(setIsLoading);
   const gameRef = useRef<Phaser.Game | null>(null);
 
@@ -36,7 +39,14 @@ export default function InnerBuilding() {
   useEffect(() => {
     (window as { showDoorModal?: boolean; setShowDoorModal?: (show: boolean) => void }).showDoorModal = showDoorModal;
     (window as { showDoorModal?: boolean; setShowDoorModal?: (show: boolean) => void }).setShowDoorModal = setShowDoorModal;
-  }, [showDoorModal]);
+    (window as { showChairModal?: boolean; setShowChairModal?: (show: boolean) => void }).showChairModal = showChairModal;
+    (window as { showChairModal?: boolean; setShowChairModal?: (show: boolean) => void }).setShowChairModal = setShowChairModal;
+    (window as { pendingChairPosition?: any; setPendingChairPosition?: (pos: any) => void }).pendingChairPosition = pendingChairPosition;
+    (window as { pendingChairPosition?: any; setPendingChairPosition?: (pos: any) => void }).setPendingChairPosition = setPendingChairPosition;
+    (window as { isSeated?: boolean; setIsSeated?: (seated: boolean) => void }).isSeated = isSeated;
+    (window as { isSeated?: boolean; setIsSeated?: (seated: boolean) => void }).setIsSeated = setIsSeated;
+    (window as { handleStayInBuilding?: () => void }).handleStayInBuilding = handleStayInBuilding;
+  }, [showDoorModal, showChairModal, pendingChairPosition, isSeated]);
 
   // Handle leaving the building
   const handleLeaveBuilding = () => {
@@ -55,6 +65,62 @@ export default function InnerBuilding() {
     setTimeout(() => {
       navigate('/world');
     }, 500);
+  };
+
+  // Handle seating on chair
+  const handleSeat = () => {
+    setShowChairModal(false);
+    setIsSeated(true);
+    if (pendingChairPosition) {
+      setIndoorPosition(pendingChairPosition);
+    }
+  };
+
+  const handleMoveOn = () => {
+    setShowChairModal(false);
+    setPendingChairPosition(null);
+  };
+
+  const handleStandUp = () => {
+    setIsSeated(false);
+  };
+
+  const handleStayInBuilding = () => {
+    setShowDoorModal(false);
+
+    // Move passport away from the door after modal closes
+    setTimeout(() => {
+      const passport = (window as { passport?: Phaser.GameObjects.Container }).passport;
+      const exitDoor = (window as { exitDoor?: Phaser.GameObjects.Container }).exitDoor;
+
+      if (passport && exitDoor) {
+        const doorX = exitDoor.x;
+        const doorY = exitDoor.y;
+        const passportX = passport.x;
+        const passportY = passport.y;
+
+        // Calculate direction from door to passport
+        const dx = passportX - doorX;
+        const dy = passportY - doorY;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+
+        // Normalize and move away
+        if (distance > 0) {
+          const targetX = doorX + (dx / distance) * 150;
+          const targetY = doorY + (dy / distance) * 150;
+
+          // Animate passport movement
+          const scene = passport.scene as Phaser.Scene;
+          scene.tweens.add({
+            targets: passport,
+            x: targetX,
+            y: targetY,
+            duration: 300,
+            ease: 'Power2.easeOut'
+          });
+        }
+      }
+    }, 100);
   };
 
   useEffect(() => {
@@ -99,6 +165,13 @@ export default function InnerBuilding() {
 
           // Load collision sound
           this.load.audio('wood_hit', '/world_one/sounds/wood-hit.mp3');
+
+          // Create particle texture for door VFX
+          const graphics = this.add.graphics();
+          graphics.fillStyle(0xFFFFE0, 1);
+          graphics.fillCircle(8, 8, 8);
+          graphics.generateTexture('doorParticle', 16, 16);
+          graphics.destroy();
 
           // Load indoor scene configuration
           const indoorConfig = getIndoorSceneConfig(sceneName);
@@ -145,8 +218,6 @@ export default function InnerBuilding() {
           let wasColliding = false;
           let lastCollisionTime = 0;
           const collisionCooldown = 500; // 500ms cooldown between collision sounds
-          let lastBounceTime = 0;
-          const bounceCooldown = 200; // 200ms cooldown between bounces
 
           // Load and render products from backend for shop cupboards
           const loadShopProducts = async (scene: Phaser.Scene) => {
@@ -250,135 +321,549 @@ export default function InnerBuilding() {
                 console.warn(`Object image not found: ${obj.image}`);
               }
             } else if (objType === 'furniture' && obj.color) {
-              // Create realistic table
-              const tableColor = parseInt(obj.color.replace('#', '0x'), 16);
-              const tableWidth = obj.width;
-              const tableHeight = obj.height;
-              const tableX = obj.position.x;
-              const tableY = obj.position.y;
+              const furnitureType = obj.furnitureType || 'table';
+              const furnitureColor = parseInt(obj.color.replace('#', '0x'), 16);
+              const furnitureWidth = obj.width;
+              const furnitureHeight = obj.height;
+              const furnitureX = obj.position.x;
+              const furnitureY = obj.position.y;
               const rotation = obj.rotation || 0;
 
-              // Calculate darker color for rim and legs (darker by 30%)
-              const darkerColor = Phaser.Display.Color.ValueToColor(tableColor).darken(30).color;
-              const lighterColor = Phaser.Display.Color.ValueToColor(tableColor).lighten(20).color;
+              // Calculate color variations
+              const darkerColor = Phaser.Display.Color.ValueToColor(furnitureColor).darken(30).color;
+              const lighterColor = Phaser.Display.Color.ValueToColor(furnitureColor).lighten(20).color;
 
-              // Create container for table parts to handle rotation
-              const tableContainer = this.add.container(tableX, tableY);
-              tableContainer.setRotation(rotation);
+              // Create container for furniture parts to handle rotation
+              const furnitureContainer = this.add.container(furnitureX, furnitureY);
+              furnitureContainer.setRotation(rotation);
 
-              // Table top
-              const tableTop = this.add.rectangle(
-                0,
-                0,
-                tableWidth,
-                tableHeight,
-                tableColor
-              );
-              tableTop.setOrigin(0.5, 0.5);
-              tableTop.setDepth(50);
-              tableContainer.add(tableTop);
+              let collisionRect: Phaser.GameObjects.Rectangle | null = null;
 
-              // Add table grain/texture lines
-              const tableGraphics = this.add.graphics();
-              tableGraphics.lineStyle(1, lighterColor, 0.3);
-              tableGraphics.setDepth(51);
+              switch (furnitureType) {
+                case 'table':
+                  // Standard rectangular table with 4 legs
+                  const tableTop = this.add.rectangle(0, 0, furnitureWidth, furnitureHeight, furnitureColor);
+                  tableTop.setOrigin(0.5, 0.5);
+                  tableTop.setDepth(50);
+                  furnitureContainer.add(tableTop);
 
-              // Draw horizontal grain lines
-              const grainSpacing = 15;
-              for (let y = -tableHeight / 2 + 10; y < tableHeight / 2 - 10; y += grainSpacing) {
-                tableGraphics.beginPath();
-                tableGraphics.moveTo(-tableWidth / 2 + 10, y);
-                tableGraphics.lineTo(tableWidth / 2 - 10, y);
-                tableGraphics.strokePath();
+                  // Wood grain
+                  const tableGrain = this.add.graphics();
+                  tableGrain.lineStyle(1, lighterColor, 0.3);
+                  tableGrain.setDepth(51);
+                  const grainSpacing = 15;
+                  for (let y = -furnitureHeight / 2 + 10; y < furnitureHeight / 2 - 10; y += grainSpacing) {
+                    tableGrain.beginPath();
+                    tableGrain.moveTo(-furnitureWidth / 2 + 10, y);
+                    tableGrain.lineTo(furnitureWidth / 2 - 10, y);
+                    tableGrain.strokePath();
+                  }
+                  for (let x = -furnitureWidth / 2 + 10; x < furnitureWidth / 2 - 10; x += grainSpacing) {
+                    tableGrain.beginPath();
+                    tableGrain.moveTo(x, -furnitureHeight / 2 + 10);
+                    tableGrain.lineTo(x, furnitureHeight / 2 - 10);
+                    tableGrain.strokePath();
+                  }
+                  furnitureContainer.add(tableGrain);
+
+                  // Rim
+                  const rimThickness = 8;
+                  const rim = this.add.rectangle(0, 0, furnitureWidth + rimThickness, furnitureHeight + rimThickness, darkerColor);
+                  rim.setOrigin(0.5, 0.5);
+                  rim.setDepth(49);
+                  furnitureContainer.add(rim);
+
+                  // 4 legs
+                  const legWidth = 10;
+                  const legHeight = 30;
+                  const legOffsetX = furnitureWidth / 2 - legWidth;
+                  const legOffsetY = furnitureHeight / 2;
+                  const legPositions = [
+                    { x: -legOffsetX, y: legOffsetY + legHeight / 2 },
+                    { x: legOffsetX, y: legOffsetY + legHeight / 2 },
+                    { x: -legOffsetX, y: -legOffsetY + legHeight / 2 },
+                    { x: legOffsetX, y: -legOffsetY + legHeight / 2 }
+                  ];
+                  legPositions.forEach(pos => {
+                    const leg = this.add.rectangle(pos.x, pos.y, legWidth, legHeight, darkerColor);
+                    leg.setOrigin(0.5, 0.5);
+                    leg.setDepth(48);
+                    furnitureContainer.add(leg);
+                  });
+
+                  collisionRect = tableTop;
+                  break;
+
+                case 'system_setup_table':
+                  // Computer desk with monitor, keyboard, and chair
+                  // For top-down view: desk is a rectangle, monitor at "top" (negative Y),
+                  // keyboard/mouse in center, chair at "bottom" (positive Y)
+                  const deskTop = this.add.rectangle(0, 0, furnitureWidth, furnitureHeight, furnitureColor);
+                  deskTop.setOrigin(0.5, 0.5);
+                  deskTop.setDepth(50);
+                  furnitureContainer.add(deskTop);
+
+                  // Desk grain
+                  const deskGrain = this.add.graphics();
+                  deskGrain.lineStyle(1, lighterColor, 0.25);
+                  deskGrain.setDepth(51);
+                  for (let y = -furnitureHeight / 2 + 10; y < furnitureHeight / 2 - 10; y += 20) {
+                    deskGrain.beginPath();
+                    deskGrain.moveTo(-furnitureWidth / 2 + 10, y);
+                    deskGrain.lineTo(furnitureWidth / 2 - 10, y);
+                    deskGrain.strokePath();
+                  }
+                  furnitureContainer.add(deskGrain);
+
+                  // Desk edge trim
+                  const deskTrim = this.add.rectangle(0, 0, furnitureWidth + 6, furnitureHeight + 6, darkerColor);
+                  deskTrim.setOrigin(0.5, 0.5);
+                  deskTrim.setDepth(49);
+                  furnitureContainer.add(deskTrim);
+
+                  // Monitor (screen) - positioned at top of desk in top-down view
+                  const monitorWidth = 100;
+                  const monitorHeight = 60;
+                  const monitorX = 0;
+                  const monitorY = -furnitureHeight / 2 + monitorHeight / 2 + 10;
+
+                  // Monitor stand (visible as small rectangle in top-down)
+                  const monitorStand = this.add.rectangle(monitorX, monitorY + monitorHeight / 2 + 5, 15, 10, 0x333333);
+                  monitorStand.setOrigin(0.5, 0.5);
+                  monitorStand.setDepth(52);
+                  furnitureContainer.add(monitorStand);
+
+                  // Monitor screen (dark rectangle in top-down view)
+                  const monitorScreen = this.add.rectangle(monitorX, monitorY, monitorWidth, monitorHeight, 0x1a1a1a);
+                  monitorScreen.setOrigin(0.5, 0.5);
+                  monitorScreen.setDepth(53);
+                  furnitureContainer.add(monitorScreen);
+
+                  // Monitor bezel
+                  const monitorBezel = this.add.rectangle(monitorX, monitorY, monitorWidth + 6, monitorHeight + 6, 0x222222);
+                  monitorBezel.setOrigin(0.5, 0.5);
+                  monitorBezel.setDepth(52);
+                  furnitureContainer.add(monitorBezel);
+
+                  // Screen glow VFX (animated light)
+                  const screenGlow = this.add.rectangle(monitorX, monitorY, monitorWidth - 8, monitorHeight - 8, 0x4a90e2);
+                  screenGlow.setOrigin(0.5, 0.5);
+                  screenGlow.setAlpha(0.3);
+                  screenGlow.setDepth(54);
+                  furnitureContainer.add(screenGlow);
+
+                  // Animate screen glow (breathing effect)
+                  this.tweens.add({
+                    targets: screenGlow,
+                    alpha: 0.5,
+                    duration: 2000,
+                    yoyo: true,
+                    repeat: -1,
+                    ease: 'Sine.easeInOut'
+                  });
+
+                  // Screen light reflection
+                  const screenReflection = this.add.rectangle(monitorX - 15, monitorY - 10, 25, 15, 0xFFFFFF);
+                  screenReflection.setOrigin(0.5, 0.5);
+                  screenReflection.setAlpha(0.1);
+                  screenReflection.setDepth(55);
+                  furnitureContainer.add(screenReflection);
+
+                  // Ambient light rays from screen (radiating outward)
+                  const lightRays = this.add.graphics();
+                  lightRays.setDepth(56);
+                  lightRays.lineStyle(2, 0x4a90e2, 0.15);
+                  for (let i = 0; i < 8; i++) {
+                    const angle = (i / 8) * Math.PI * 2;
+                    const rayLength = 50;
+                    lightRays.beginPath();
+                    lightRays.moveTo(monitorX, monitorY);
+                    lightRays.lineTo(
+                      monitorX + Math.cos(angle) * rayLength,
+                      monitorY + Math.sin(angle) * rayLength
+                    );
+                    lightRays.strokePath();
+                  }
+                  furnitureContainer.add(lightRays);
+
+                  // Animate light rays
+                  this.tweens.add({
+                    targets: lightRays,
+                    alpha: 0.25,
+                    duration: 1500,
+                    yoyo: true,
+                    repeat: -1,
+                    ease: 'Sine.easeInOut'
+                  });
+
+                  // Keyboard - centered on desk
+                  const keyboardWidth = 80;
+                  const keyboardHeight = 25;
+                  const keyboard = this.add.rectangle(0, 10, keyboardWidth, keyboardHeight, 0x2a2a2a);
+                  keyboard.setOrigin(0.5, 0.5);
+                  keyboard.setDepth(53);
+                  furnitureContainer.add(keyboard);
+
+                  // Keyboard keys (simplified)
+                  const keyRows = 3;
+                  const keysPerRow = 8;
+                  const keySize = 7;
+                  const keySpacing = 2;
+                  for (let row = 0; row < keyRows; row++) {
+                    for (let col = 0; col < keysPerRow; col++) {
+                      const keyX = -keyboardWidth / 2 + 8 + col * (keySize + keySpacing);
+                      const keyY = -keyboardHeight / 2 + 4 + row * (keySize + keySpacing);
+                      const key = this.add.rectangle(keyX, keyY, keySize, keySize, 0x3a3a3a);
+                      key.setOrigin(0.5, 0.5);
+                      key.setDepth(54);
+                      furnitureContainer.add(key);
+                    }
+                  }
+
+                  // Mouse - to the right of keyboard
+                  const mouse = this.add.ellipse(keyboardWidth / 2 + 25, 10, 10, 14, 0x2a2a2a);
+                  mouse.setOrigin(0.5, 0.5);
+                  mouse.setDepth(53);
+                  furnitureContainer.add(mouse);
+
+                  // Mouse pad
+                  const mousePad = this.add.ellipse(keyboardWidth / 2 + 25, 10, 20, 25, 0x1a1a1a);
+                  mousePad.setOrigin(0.5, 0.5);
+                  mousePad.setDepth(52);
+                  furnitureContainer.add(mousePad);
+
+                  // Chair (positioned below desk in top-down view)
+                  const chairOffsetY = furnitureHeight / 2 + 30;
+                  const officeSeatWidth = 45;
+                  const officeSeatHeight = 12;
+                  const officeBackrestHeight = 35;
+
+                  // Chair seat (circle in top-down view)
+                  const chairSeat = this.add.circle(0, chairOffsetY, officeSeatWidth / 2, 0x4a4a4a);
+                  chairSeat.setOrigin(0.5, 0.5);
+                  chairSeat.setDepth(57);
+                  furnitureContainer.add(chairSeat);
+
+                  // Chair backrest (rectangle behind seat)
+                  const chairBackrest = this.add.rectangle(0, chairOffsetY - officeBackrestHeight / 2, officeSeatWidth, officeBackrestHeight, 0x4a4a4a);
+                  chairBackrest.setOrigin(0.5, 0.5);
+                  chairBackrest.setDepth(57);
+                  furnitureContainer.add(chairBackrest);
+
+                  // Chair backrest mesh
+                  const chairMesh = this.add.graphics();
+                  chairMesh.lineStyle(1, 0x3a3a3a, 0.5);
+                  chairMesh.setDepth(58);
+                  for (let y = chairOffsetY - officeBackrestHeight; y < chairOffsetY; y += 6) {
+                    chairMesh.beginPath();
+                    chairMesh.moveTo(-officeSeatWidth / 2 + 5, y);
+                    chairMesh.lineTo(officeSeatWidth / 2 - 5, y);
+                    chairMesh.strokePath();
+                  }
+                  furnitureContainer.add(chairMesh);
+
+                  // Chair armrests (circles on sides in top-down)
+                  const officeArmrestRadius = 6;
+                  const officeLeftArmrest = this.add.circle(-officeSeatWidth / 2 - officeArmrestRadius, chairOffsetY - 5, officeArmrestRadius, 0x3a3a3a);
+                  officeLeftArmrest.setOrigin(0.5, 0.5);
+                  officeLeftArmrest.setDepth(57);
+                  furnitureContainer.add(officeLeftArmrest);
+
+                  const officeRightArmrest = this.add.circle(officeSeatWidth / 2 + officeArmrestRadius, chairOffsetY - 5, officeArmrestRadius, 0x3a3a3a);
+                  officeRightArmrest.setOrigin(0.5, 0.5);
+                  officeRightArmrest.setDepth(57);
+                  furnitureContainer.add(officeRightArmrest);
+
+                  // Chair central stand pole (small circle)
+                  const chairStand = this.add.circle(0, chairOffsetY + officeSeatHeight / 2 + 10, 5, 0x333333);
+                  chairStand.setOrigin(0.5, 0.5);
+                  chairStand.setDepth(56);
+                  furnitureContainer.add(chairStand);
+
+                  // Chair base (5-point star, visible as small circle in top-down)
+                  const chairBaseRadius = 15;
+                  const chairBase = this.add.circle(0, chairOffsetY + officeSeatHeight / 2 + 18, chairBaseRadius, 0x333333);
+                  chairBase.setOrigin(0.5, 0.5);
+                  chairBase.setDepth(55);
+                  furnitureContainer.add(chairBase);
+
+                  // Chair base wheels (visible as small circles)
+                  const wheelCount = 5;
+                  const wheelRadius = 3;
+                  for (let i = 0; i < wheelCount; i++) {
+                    const angle = (i / wheelCount) * Math.PI * 2;
+                    const wheelX = Math.cos(angle) * chairBaseRadius;
+                    const wheelY = Math.sin(angle) * chairBaseRadius;
+                    const wheel = this.add.circle(wheelX, wheelY, wheelRadius, 0x222222);
+                    wheel.setOrigin(0.5, 0.5);
+                    wheel.setDepth(54);
+                    furnitureContainer.add(wheel);
+                  }
+
+                  // Desk legs (4 corners)
+                  const deskLegWidth = 10;
+                  const deskLegHeight = 25;
+                  const deskLegOffsetX = furnitureWidth / 2 - deskLegWidth - 10;
+                  const deskLegOffsetY = furnitureHeight / 2 - deskLegHeight - 10;
+
+                  const frontLegLeft = this.add.rectangle(-deskLegOffsetX, deskLegOffsetY, deskLegWidth, deskLegHeight, darkerColor);
+                  frontLegLeft.setOrigin(0.5, 0.5);
+                  frontLegLeft.setDepth(48);
+                  furnitureContainer.add(frontLegLeft);
+
+                  const frontLegRight = this.add.rectangle(deskLegOffsetX, deskLegOffsetY, deskLegWidth, deskLegHeight, darkerColor);
+                  frontLegRight.setOrigin(0.5, 0.5);
+                  frontLegRight.setDepth(48);
+                  furnitureContainer.add(frontLegRight);
+
+                  const backLegLeft = this.add.rectangle(-deskLegOffsetX, -deskLegOffsetY, deskLegWidth, deskLegHeight, darkerColor);
+                  backLegLeft.setOrigin(0.5, 0.5);
+                  backLegLeft.setDepth(48);
+                  furnitureContainer.add(backLegLeft);
+
+                  const backLegRight = this.add.rectangle(deskLegOffsetX, -deskLegOffsetY, deskLegWidth, deskLegHeight, darkerColor);
+                  backLegRight.setOrigin(0.5, 0.5);
+                  backLegRight.setDepth(48);
+                  furnitureContainer.add(backLegRight);
+
+                  collisionRect = deskTop;
+                  break;
+
+                case 'chair':
+                  // Basic chair with backrest
+                  const seatWidth = furnitureWidth;
+                  const seatHeight = furnitureHeight * 0.4;
+                  const backrestHeight = furnitureHeight * 0.6;
+
+                  // Seat
+                  const seat = this.add.rectangle(0, seatHeight / 2, seatWidth, seatHeight, furnitureColor);
+                  seat.setOrigin(0.5, 0.5);
+                  seat.setDepth(50);
+                  furnitureContainer.add(seat);
+
+                  // Mark chair as interactable
+                  seat.setData('isChair', true);
+                  seat.setData('chairPosition', { x: furnitureX, y: furnitureY });
+
+                  // Backrest
+                  const backrest = this.add.rectangle(0, -backrestHeight / 2, seatWidth, backrestHeight, furnitureColor);
+                  backrest.setOrigin(0.5, 0.5);
+                  backrest.setDepth(51);
+                  furnitureContainer.add(backrest);
+
+                  // Backrest slats
+                  const slatCount = 4;
+                  const slatSpacing = seatWidth / (slatCount + 1);
+                  for (let i = 1; i <= slatCount; i++) {
+                    const slat = this.add.rectangle(-seatWidth / 2 + slatSpacing * i, -backrestHeight / 2, 3, backrestHeight - 10, darkerColor);
+                    slat.setOrigin(0.5, 0.5);
+                    slat.setDepth(52);
+                    furnitureContainer.add(slat);
+                  }
+
+                  // Chair legs (4)
+                  const chairLegWidth = 6;
+                  const chairLegHeight = 25;
+                  const chairLegOffsetX = seatWidth / 2 - chairLegWidth - 5;
+                  const chairLegOffsetY = seatHeight / 2;
+                  const chairLegPositions = [
+                    { x: -chairLegOffsetX, y: chairLegOffsetY + chairLegHeight / 2 },
+                    { x: chairLegOffsetX, y: chairLegOffsetY + chairLegHeight / 2 },
+                    { x: -chairLegOffsetX, y: -chairLegOffsetY + chairLegHeight / 2 },
+                    { x: chairLegOffsetX, y: -chairLegOffsetY + chairLegHeight / 2 }
+                  ];
+                  chairLegPositions.forEach(pos => {
+                    const leg = this.add.rectangle(pos.x, pos.y, chairLegWidth, chairLegHeight, darkerColor);
+                    leg.setOrigin(0.5, 0.5);
+                    leg.setDepth(48);
+                    furnitureContainer.add(leg);
+                  });
+
+                  collisionRect = seat;
+                  break;
+
+                case 'long_perfect_chair':
+                  // Elegant long chair/sofa
+                  const sofaBaseWidth = furnitureWidth;
+                  const sofaBaseHeight = furnitureHeight * 0.35;
+                  const sofaBackHeight = furnitureHeight * 0.65;
+
+                  // Base/cushion
+                  const sofaBase = this.add.rectangle(0, sofaBaseHeight / 2, sofaBaseWidth, sofaBaseHeight, furnitureColor);
+                  sofaBase.setOrigin(0.5, 0.5);
+                  sofaBase.setDepth(50);
+                  furnitureContainer.add(sofaBase);
+
+                  // Cushion lines
+                  const cushionLines = this.add.graphics();
+                  cushionLines.lineStyle(2, darkerColor, 0.4);
+                  cushionLines.setDepth(51);
+                  const cushionCount = 3;
+                  const cushionWidth = sofaBaseWidth / cushionCount;
+                  for (let i = 1; i < cushionCount; i++) {
+                    cushionLines.beginPath();
+                    cushionLines.moveTo(-sofaBaseWidth / 2 + cushionWidth * i, -sofaBaseHeight / 2 + 5);
+                    cushionLines.lineTo(-sofaBaseWidth / 2 + cushionWidth * i, sofaBaseHeight / 2 - 5);
+                    cushionLines.strokePath();
+                  }
+                  furnitureContainer.add(cushionLines);
+
+                  // Backrest
+                  const sofaBack = this.add.rectangle(0, -sofaBackHeight / 2, sofaBaseWidth, sofaBackHeight, furnitureColor);
+                  sofaBack.setOrigin(0.5, 0.5);
+                  sofaBack.setDepth(51);
+                  furnitureContainer.add(sofaBack);
+
+                  // Backrest tufting
+                  const tufting = this.add.graphics();
+                  tufting.lineStyle(1, darkerColor, 0.3);
+                  tufting.setDepth(52);
+                  for (let x = -sofaBaseWidth / 2 + 30; x < sofaBaseWidth / 2 - 30; x += 40) {
+                    for (let y = -sofaBackHeight / 2 + 20; y < 0; y += 30) {
+                      tufting.beginPath();
+                      tufting.arc(x, y, 3, 0, Math.PI * 2);
+                      tufting.strokePath();
+                    }
+                  }
+                  furnitureContainer.add(tufting);
+
+                  // Armrests
+                  const sofaArmrestWidth = 15;
+                  const sofaArmrestHeight = sofaBackHeight * 0.8;
+                  const sofaLeftArmrest = this.add.rectangle(-sofaBaseWidth / 2 - sofaArmrestWidth / 2, 0, sofaArmrestWidth, sofaArmrestHeight, furnitureColor);
+                  sofaLeftArmrest.setOrigin(0.5, 0.5);
+                  sofaLeftArmrest.setDepth(52);
+                  furnitureContainer.add(sofaLeftArmrest);
+
+                  const sofaRightArmrest = this.add.rectangle(sofaBaseWidth / 2 + sofaArmrestWidth / 2, 0, sofaArmrestWidth, sofaArmrestHeight, furnitureColor);
+                  sofaRightArmrest.setOrigin(0.5, 0.5);
+                  sofaRightArmrest.setDepth(52);
+                  furnitureContainer.add(sofaRightArmrest);
+
+                  // Front legs (2 visible)
+                  const sofaLegWidth = 8;
+                  const sofaLegHeight = 20;
+                  const sofaLegOffsetX = sofaBaseWidth / 2 - sofaLegWidth - 15;
+                  const sofaLegLeft = this.add.rectangle(-sofaLegOffsetX, sofaBaseHeight / 2 + sofaLegHeight / 2, sofaLegWidth, sofaLegHeight, darkerColor);
+                  sofaLegLeft.setOrigin(0.5, 0.5);
+                  sofaLegLeft.setDepth(48);
+                  furnitureContainer.add(sofaLegLeft);
+
+                  const sofaLegRight = this.add.rectangle(sofaLegOffsetX, sofaBaseHeight / 2 + sofaLegHeight / 2, sofaLegWidth, sofaLegHeight, darkerColor);
+                  sofaLegRight.setOrigin(0.5, 0.5);
+                  sofaLegRight.setDepth(48);
+                  furnitureContainer.add(sofaLegRight);
+
+                  collisionRect = sofaBase;
+                  break;
+
+                case 'round_glass_table':
+                  // Round glass table with central stand
+                  const tableRadius = furnitureWidth / 2;
+                  const glassColor = 0xADD8E6; // Light blue for glass
+                  const standColor = 0x4A4A4A; // Dark gray for metal stand
+
+                  // Glass table top (circle)
+                  const glassTop = this.add.circle(0, 0, tableRadius, glassColor);
+                  glassTop.setOrigin(0.5, 0.5);
+                  glassTop.setAlpha(0.6);
+                  glassTop.setDepth(50);
+                  furnitureContainer.add(glassTop);
+
+                  // Glass reflection
+                  const glassReflection = this.add.circle(-tableRadius * 0.3, -tableRadius * 0.3, tableRadius * 0.2, 0xFFFFFF);
+                  glassReflection.setOrigin(0.5, 0.5);
+                  glassReflection.setAlpha(0.3);
+                  glassReflection.setDepth(51);
+                  furnitureContainer.add(glassReflection);
+
+                  // Glass edge rim
+                  const glassRim = this.add.circle(0, 0, tableRadius, standColor);
+                  glassRim.setOrigin(0.5, 0.5);
+                  glassRim.setStrokeStyle(3, standColor);
+                  glassRim.setDepth(51);
+                  furnitureContainer.add(glassRim);
+
+                  // Central stand pole
+                  const standWidth = 8;
+                  const standHeight = furnitureHeight * 0.4;
+                  const standPole = this.add.rectangle(0, standHeight / 2, standWidth, standHeight, standColor);
+                  standPole.setOrigin(0.5, 0.5);
+                  standPole.setDepth(48);
+                  furnitureContainer.add(standPole);
+
+                  // Base plate
+                  const baseRadius = tableRadius * 0.4;
+                  const basePlate = this.add.circle(0, standHeight, baseRadius, standColor);
+                  basePlate.setOrigin(0.5, 0.5);
+                  basePlate.setDepth(47);
+                  furnitureContainer.add(basePlate);
+
+                  // Shadow under base
+                  const baseShadow = this.add.circle(0, standHeight + 5, baseRadius + 5, 0x000000, 0.2);
+                  baseShadow.setOrigin(0.5, 0.5);
+                  baseShadow.setDepth(46);
+                  furnitureContainer.add(baseShadow);
+
+                  collisionRect = glassTop as any;
+                  break;
+
+                case 'one_leg_table':
+                  // Modern table with single central leg
+                  const oneLegTop = this.add.rectangle(0, 0, furnitureWidth, furnitureHeight, furnitureColor);
+                  oneLegTop.setOrigin(0.5, 0.5);
+                  oneLegTop.setDepth(50);
+                  furnitureContainer.add(oneLegTop);
+
+                  // Wood grain
+                  const oneLegGrain = this.add.graphics();
+                  oneLegGrain.lineStyle(1, lighterColor, 0.3);
+                  oneLegGrain.setDepth(51);
+                  for (let y = -furnitureHeight / 2 + 10; y < furnitureHeight / 2 - 10; y += 18) {
+                    oneLegGrain.beginPath();
+                    oneLegGrain.moveTo(-furnitureWidth / 2 + 10, y);
+                    oneLegGrain.lineTo(furnitureWidth / 2 - 10, y);
+                    oneLegGrain.strokePath();
+                  }
+                  furnitureContainer.add(oneLegGrain);
+
+                  // Edge bevel
+                  const bevelThickness = 6;
+                  const bevel = this.add.rectangle(0, 0, furnitureWidth + bevelThickness, furnitureHeight + bevelThickness, darkerColor);
+                  bevel.setOrigin(0.5, 0.5);
+                  bevel.setDepth(49);
+                  furnitureContainer.add(bevel);
+
+                  // Single central leg (tapered)
+                  const centralLegWidth = 15;
+                  const centralLegHeight = furnitureHeight * 0.5;
+                  const centralLeg = this.add.rectangle(0, centralLegHeight / 2, centralLegWidth, centralLegHeight, darkerColor);
+                  centralLeg.setOrigin(0.5, 0.5);
+                  centralLeg.setDepth(48);
+                  furnitureContainer.add(centralLeg);
+
+                  // Base foot
+                  const footWidth = centralLegWidth * 2;
+                  const footHeight = 8;
+                  const foot = this.add.rectangle(0, centralLegHeight + footHeight / 2, footWidth, footHeight, darkerColor);
+                  foot.setOrigin(0.5, 0.5);
+                  foot.setDepth(47);
+                  furnitureContainer.add(foot);
+
+                  collisionRect = oneLegTop;
+                  break;
               }
 
-              // Draw vertical grain lines
-              for (let x = -tableWidth / 2 + 10; x < tableWidth / 2 - 10; x += grainSpacing) {
-                tableGraphics.beginPath();
-                tableGraphics.moveTo(x, -tableHeight / 2 + 10);
-                tableGraphics.lineTo(x, tableHeight / 2 - 10);
-                tableGraphics.strokePath();
-              }
-
-              tableContainer.add(tableGraphics);
-
-              // Table top edge/rim (darker color)
-              const rimThickness = 8;
-              const rim = this.add.rectangle(
-                0,
-                0,
-                tableWidth + rimThickness,
-                tableHeight + rimThickness,
-                darkerColor
-              );
-              rim.setOrigin(0.5, 0.5);
-              rim.setDepth(49);
-              tableContainer.add(rim);
-
-              // Table legs (4 legs)
-              const legWidth = 10;
-              const legHeight = 30;
-              const legOffsetX = tableWidth / 2 - legWidth;
-              const legOffsetY = tableHeight / 2;
-
-              // Top-left leg
-              const leg1 = this.add.rectangle(
-                -legOffsetX,
-                legOffsetY + legHeight / 2,
-                legWidth,
-                legHeight,
-                darkerColor
-              );
-              leg1.setOrigin(0.5, 0.5);
-              leg1.setDepth(48);
-              tableContainer.add(leg1);
-
-              // Top-right leg
-              const leg2 = this.add.rectangle(
-                legOffsetX,
-                legOffsetY + legHeight / 2,
-                legWidth,
-                legHeight,
-                darkerColor
-              );
-              leg2.setOrigin(0.5, 0.5);
-              leg2.setDepth(48);
-              tableContainer.add(leg2);
-
-              // Bottom-left leg
-              const leg3 = this.add.rectangle(
-                -legOffsetX,
-                -legOffsetY + legHeight / 2,
-                legWidth,
-                legHeight,
-                darkerColor
-              );
-              leg3.setOrigin(0.5, 0.5);
-              leg3.setDepth(48);
-              tableContainer.add(leg3);
-
-              // Bottom-right leg
-              const leg4 = this.add.rectangle(
-                legOffsetX,
-                -legOffsetY + legHeight / 2,
-                legWidth,
-                legHeight,
-                darkerColor
-              );
-              leg4.setOrigin(0.5, 0.5);
-              leg4.setDepth(48);
-              tableContainer.add(leg4);
-
-              // Store collision data on table top
-              if (obj.collision) {
-                tableTop.setData('hasCollision', true);
-                tableTop.setData('collisionBounds', {
-                  x: tableX,
-                  y: tableY,
-                  width: tableWidth,
-                  height: tableHeight
+              // Store collision data
+              if (obj.collision && collisionRect) {
+                collisionRect.setData('hasCollision', true);
+                collisionRect.setData('collisionBounds', {
+                  x: furnitureX,
+                  y: furnitureY,
+                  width: furnitureWidth,
+                  height: furnitureHeight
                 });
-                collisionObjects.push(tableTop);
+                collisionObjects.push(collisionRect);
               }
             } else if (objType === 'cupboard') {
               // Create realistic shelf/cupboard for displaying products
@@ -720,16 +1205,16 @@ export default function InnerBuilding() {
           });
 
           // Add passport for indoor scene
-          const passportSize = 100;
-          // Use stored indoor position if available, otherwise spawn 30px in front of the exit door
+          const passportScreenSize = 84; // Screen is smaller due to border-radius
+          // Use stored indoor position if available, otherwise spawn in front of the exit door
           let startX, startY;
           if (indoorPosition.x !== 0 || indoorPosition.y !== 0) {
             startX = indoorPosition.x;
             startY = indoorPosition.y;
           } else if (exitDoor) {
-            // Spawn 30px in front of the door, accounting for rotation
+            // Spawn in front of the door, accounting for rotation
             const doorRotation = exitDoor.rotation || 0;
-            const spawnDistance = exitDoor.width / 2 + passportSize / 2 + 30;
+            const spawnDistance = exitDoor.width / 2 + passportScreenSize / 2 + 100;
 
             // Calculate spawn position based on door rotation
             if (doorRotation === 0) {
@@ -762,6 +1247,8 @@ export default function InnerBuilding() {
 
           // Create exit door if specified in config
           let exitDoorRect: Phaser.GameObjects.Container;
+          let doorPanel: Phaser.GameObjects.Rectangle | null = null;
+
           if (exitDoor) {
             // Create realistic door with frame and details
             const doorWidth = exitDoor.width;
@@ -793,7 +1280,7 @@ export default function InnerBuilding() {
             exitDoorRect.add(doorFrame);
 
             // Main door panel
-            const doorPanel = this.add.rectangle(
+            doorPanel = this.add.rectangle(
               0,
               0,
               doorWidth,
@@ -918,6 +1405,12 @@ export default function InnerBuilding() {
               repeat: -1,
               ease: 'Sine.easeInOut'
             });
+
+            // Store door components for animation
+            (window as { doorComponents?: any }).doorComponents = {
+              doorPanel,
+              exitDoorRect
+            };
           } else {
             // Fallback to default exit door position
             exitDoorRect = this.add.container(width - 75, height / 2);
@@ -926,7 +1419,7 @@ export default function InnerBuilding() {
             const doorHeight = 20;
             const doorColor = 0x8B4513;
 
-            const doorPanel = this.add.rectangle(
+            doorPanel = this.add.rectangle(
               0,
               0,
               doorWidth,
@@ -939,16 +1432,56 @@ export default function InnerBuilding() {
             exitDoorRect.add(doorPanel);
 
             exitDoorRect.setDepth(100);
+
+            // Store door components for animation
+            (window as { doorComponents?: any }).doorComponents = {
+              doorPanel,
+              exitDoorRect
+            };
           }
+
+          // Door opening animation function
+          const playDoorOpenAnimation = () => {
+            const components = (window as { doorComponents?: any }).doorComponents;
+            if (!components || !components.exitDoorRect) return;
+
+            const { exitDoorRect } = components;
+
+            // Play door sound
+            playSoundWithFallback(this, 'opening_door', 0.5);
+
+            // Simple door swing animation
+            this.tweens.add({
+              targets: exitDoorRect,
+              scaleX: 0.2,
+              duration: 400,
+              ease: 'Sine.easeInOut',
+              onComplete: () => {
+                // Door stays open briefly then closes
+                this.time.delayedCall(800, () => {
+                  this.tweens.add({
+                    targets: exitDoorRect,
+                    scaleX: 1,
+                    duration: 400,
+                    ease: 'Sine.easeInOut'
+                  });
+                });
+              }
+            });
+          };
+
+          // Store animation function globally for use in update loop
+          (window as { playDoorOpenAnimation?: () => void }).playDoorOpenAnimation = playDoorOpenAnimation;
+
           (window as { exitDoor?: Phaser.GameObjects.Container }).exitDoor = exitDoorRect;
 
           // Movement settings
           const speed = 20;
           const clickSpeed = 15;
-          const minX = passportSize / 2;
-          const maxX = width - passportSize / 2;
-          const minY = passportSize / 2;
-          const maxY = height - passportSize / 2;
+          const minX = passportScreenSize / 2;
+          const maxX = width - passportScreenSize / 2;
+          const minY = passportScreenSize / 2;
+          const maxY = height - passportScreenSize / 2;
 
           // Camera setup for indoor scene
           this.cameras.main.setBounds(0, 0, width, height);
@@ -1016,132 +1549,125 @@ export default function InnerBuilding() {
               }
             }
 
+            let finalX = passport.x;
+            let finalY = passport.y;
+
             if (dx !== 0 || dy !== 0) {
-              const newX = Phaser.Math.Clamp(passport.x + dx, minX, maxX);
-              const newY = Phaser.Math.Clamp(passport.y + dy, minY, maxY);
+              // Implement multiple steps for fast movement to prevent tunneling
+              const maxStepSize = 20; // Maximum movement per step
+              const totalDx = dx;
+              const totalDy = dy;
+              const totalDistance = Math.sqrt(totalDx * totalDx + totalDy * totalDy);
+              const steps = Math.ceil(totalDistance / maxStepSize);
+              const stepDx = totalDx / steps;
+              const stepDy = totalDy / steps;
 
-              // Check object collision using actual config dimensions
-              const config = (window as { indoorConfig?: BuildingSceneConfig }).indoorConfig;
               let canMove = true;
-              let isColliding = false;
-              let collisionObj = null;
 
-              if (config && config.objects && config.objects.length > 0) {
-                for (const obj of config.objects) {
-                  if (obj.collision) {
-                    // Use actual width and height from config
-                    const objWidth = obj.width;
-                    const objHeight = obj.height;
-                    const objX = obj.position.x;
-                    const objY = obj.position.y;
-                    const padding = obj.collisionPadding || 30; // Default 30px padding
+              for (let step = 0; step < steps && canMove; step++) {
+                const newX = Phaser.Math.Clamp(finalX + stepDx, minX, maxX);
+                const newY = Phaser.Math.Clamp(finalY + stepDy, minY, maxY);
 
-                    // Account for rotation in collision bounds
-                    let collisionWidth = objWidth + padding * 2;
-                    let collisionHeight = objHeight + padding * 2;
+                // Check object collision using actual config dimensions
+                const config = (window as { indoorConfig?: BuildingSceneConfig }).indoorConfig;
+                let isChairCollision = false;
+                let chairPosition = null;
 
-                    // If rotated 90 degrees, swap width and height
-                    if (obj.rotation === 1.5708 || obj.rotation === -1.5708) {
-                      collisionWidth = objHeight + padding * 2;
-                      collisionHeight = objWidth + padding * 2;
-                    }
+                if (config && config.objects && config.objects.length > 0) {
+                  for (const obj of config.objects) {
+                    // Check if this is a chair
+                    const isChair = obj.furnitureType === 'chair';
 
-                    const objLeft = objX - collisionWidth / 2;
-                    const objRight = objX + collisionWidth / 2;
-                    const objTop = objY - collisionHeight / 2;
-                    const objBottom = objY + collisionHeight / 2;
+                    if (obj.collision) {
+                      // Use actual width and height from config
+                      const objWidth = obj.width;
+                      const objHeight = obj.height;
+                      const objX = obj.position.x;
+                      const objY = obj.position.y;
+                      const padding = obj.collisionPadding || 30; // Default 30px padding
 
-                    // Create passport bounds
-                    const passportLeft = newX - passportSize / 2;
-                    const passportRight = newX + passportSize / 2;
-                    const passportTop = newY - passportSize / 2;
-                    const passportBottom = newY + passportSize / 2;
+                      // Account for rotation in collision bounds
+                      let collisionWidth = objWidth + padding * 2;
+                      let collisionHeight = objHeight + padding * 2;
 
-                    // Check intersection
-                    if (passportRight > objLeft &&
-                        passportLeft < objRight &&
-                        passportBottom > objTop &&
-                        passportTop < objBottom) {
-                      canMove = false;
-                      isColliding = true;
-                      collisionObj = obj;
-                      break;
+                      // If rotated 90 degrees, swap width and height
+                      if (obj.rotation === 1.5708 || obj.rotation === -1.5708) {
+                        collisionWidth = objHeight + padding * 2;
+                        collisionHeight = objWidth + padding * 2;
+                      }
+
+                      const objLeft = objX - collisionWidth / 2;
+                      const objRight = objX + collisionWidth / 2;
+                      const objTop = objY - collisionHeight / 2;
+                      const objBottom = objY + collisionHeight / 2;
+
+                      // Create passport bounds (using screen size for accurate collision)
+                      const passportLeft = newX - passportScreenSize / 2;
+                      const passportRight = newX + passportScreenSize / 2;
+                      const passportTop = newY - passportScreenSize / 2;
+                      const passportBottom = newY + passportScreenSize / 2;
+
+                      // Check intersection
+                      if (passportRight > objLeft &&
+                          passportLeft < objRight &&
+                          passportBottom > objTop &&
+                          passportTop < objBottom) {
+                        if (isChair) {
+                          isChairCollision = true;
+                          chairPosition = { x: objX, y: objY };
+                        } else {
+                          canMove = false;
+                          break;
+                        }
+                      }
                     }
                   }
+                }
+
+                // Handle chair collision - show modal
+                if (isChairCollision && chairPosition) {
+                  const showChairModal = (window as { showChairModal?: boolean }).showChairModal;
+                  const setChairModal = (window as { setShowChairModal?: (show: boolean) => void }).setShowChairModal;
+                  const setPendingChair = (window as { setPendingChairPosition?: (pos: any) => void }).setPendingChairPosition;
+
+                  if (!showChairModal && setChairModal && setPendingChair) {
+                    setChairModal(true);
+                    setPendingChair(chairPosition);
+                    // Stop movement
+                    targetX = null;
+                    targetY = null;
+                    canMove = false;
+                  }
+                }
+
+                if (canMove) {
+                  finalX = newX;
+                  finalY = newY;
                 }
               }
 
               // Play collision sound on first collision
-              if (isColliding && !wasColliding) {
+              if (!canMove && !wasColliding) {
                 const now = this.time.now;
                 if (now - lastCollisionTime > collisionCooldown) {
                   this.sound.play('wood_hit', { volume: 0.5 });
                   lastCollisionTime = now;
                 }
               }
-              wasColliding = isColliding;
+              wasColliding = !canMove;
 
               if (canMove) {
-                passport.x = newX;
-                passport.y = newY;
+                passport.x = finalX;
+                passport.y = finalY;
                 // Update indoor position in store
-                setIndoorPosition({ x: newX, y: newY });
-              } else if (isColliding && collisionObj) {
-                const now = this.time.now;
-                // Only bounce if cooldown has passed
-                if (now - lastBounceTime > bounceCooldown) {
-                  const objX = collisionObj.position.x;
-                  const objY = collisionObj.position.y;
-                  const padding = collisionObj.collisionPadding || 30;
-
-                  // Calculate object dimensions accounting for rotation and padding
-                  let objWidth = collisionObj.width + padding * 2;
-                  let objHeight = collisionObj.height + padding * 2;
-                  if (collisionObj.rotation === 1.5708 || collisionObj.rotation === -1.5708) {
-                    objWidth = collisionObj.height + padding * 2;
-                    objHeight = collisionObj.width + padding * 2;
-                  }
-
-                  // Calculate which side of the object we're closest to
-                  const currentX = passport.x;
-                  const currentY = passport.y;
-
-                  // Calculate distances to each edge (including padding)
-                  const distLeft = Math.abs(currentX - (objX - objWidth / 2 - passportSize / 2));
-                  const distRight = Math.abs(currentX - (objX + objWidth / 2 + passportSize / 2));
-                  const distTop = Math.abs(currentY - (objY - objHeight / 2 - passportSize / 2));
-                  const distBottom = Math.abs(currentY - (objY + objHeight / 2 + passportSize / 2));
-
-                  // Find minimum distance to determine closest edge
-                  const minDist = Math.min(distLeft, distRight, distTop, distBottom);
-
-                  // Push passport out from the closest edge
-                  const pushDistance = 10; // Extra push to ensure it's fully outside collision area
-
-                  if (minDist === distLeft) {
-                    passport.x = objX - objWidth / 2 - passportSize / 2 - pushDistance;
-                  } else if (minDist === distRight) {
-                    passport.x = objX + objWidth / 2 + passportSize / 2 + pushDistance;
-                  } else if (minDist === distTop) {
-                    passport.y = objY - objHeight / 2 - passportSize / 2 - pushDistance;
-                  } else {
-                    passport.y = objY + objHeight / 2 + passportSize / 2 + pushDistance;
-                  }
-
-                  // Clamp to world bounds
-                  passport.x = Phaser.Math.Clamp(passport.x, minX, maxX);
-                  passport.y = Phaser.Math.Clamp(passport.y, minY, maxY);
-
-                  // Update bounce time
-                  lastBounceTime = now;
-                }
+                setIndoorPosition({ x: finalX, y: finalY });
               }
 
               // Update React state
               const positionUpdate = new CustomEvent('passportPositionUpdate', {
                 detail: {
-                  x: newX,
-                  y: newY,
+                  x: finalX,
+                  y: finalY,
                   cameraX: this.cameras.main.scrollX,
                   cameraY: this.cameras.main.scrollY
                 }
@@ -1151,34 +1677,48 @@ export default function InnerBuilding() {
               // Check exit door collision
               const exitDoorRef = (window as { exitDoor?: Phaser.GameObjects.Container }).exitDoor;
               const setShowDoorModal = (window as { setShowDoorModal?: (show: boolean) => void }).setShowDoorModal;
+              const playDoorOpenAnimation = (window as { playDoorOpenAnimation?: () => void }).playDoorOpenAnimation;
               if (exitDoorRef) {
                 const doorBounds = exitDoorRef.getBounds();
-                if (Phaser.Geom.Rectangle.Contains(doorBounds, passport.x, passport.y)) {
+                // Expand bounds significantly for easier collision detection
+                const expandedBounds = Phaser.Geom.Rectangle.Clone(doorBounds);
+                expandedBounds.x -= 50;
+                expandedBounds.y -= 50;
+                expandedBounds.width += 100;
+                expandedBounds.height += 100;
+
+                if (Phaser.Geom.Rectangle.Contains(expandedBounds, passport.x, passport.y)) {
                   // Only show modal if not already showing
                   const showDoorModal = (window as { showDoorModal?: boolean }).showDoorModal;
                   if (!showDoorModal && setShowDoorModal) {
-                    // Play door sound
-                    playSoundWithFallback(this, 'opening_door', 0.5);
-                    // Show modal
-                    setShowDoorModal(true);
+                    // Play door opening animation
+                    if (playDoorOpenAnimation) {
+                      playDoorOpenAnimation();
+                    }
+
+                    // Show modal after 2 seconds (door animation time)
+                    setTimeout(() => {
+                      setShowDoorModal(true);
+                    }, 2000);
+
                     // Move passport back slightly to prevent continuous collision
-                    passport.x = newX - dx;
-                    passport.y = newY - dy;
+                    passport.x = passport.x - totalDx * 0.5;
+                    passport.y = passport.y - totalDy * 0.5;
                   }
                 }
               }
-            }
 
-            // Draw target line
-            if (targetX !== null && targetY !== null) {
-              targetLine.clear();
-              targetLine.lineStyle(2, 0xffff00, 0.5);
-              targetLine.beginPath();
-              targetLine.moveTo(passport.x, passport.y);
-              targetLine.lineTo(targetX, targetY);
-              targetLine.strokePath();
-            } else {
-              targetLine.clear();
+              // Draw target line
+              if (targetX !== null && targetY !== null) {
+                targetLine.clear();
+                targetLine.lineStyle(2, 0xffff00, 0.5);
+                targetLine.beginPath();
+                targetLine.moveTo(passport.x, passport.y);
+                targetLine.lineTo(targetX, targetY);
+                targetLine.strokePath();
+              } else {
+                targetLine.clear();
+              }
             }
           });
         }
@@ -1508,7 +2048,7 @@ export default function InnerBuilding() {
                 Leave Building
               </button>
               <button
-                onClick={() => setShowDoorModal(false)}
+                onClick={handleStayInBuilding}
                 className="w-full py-3 bg-gray-600 hover:bg-gray-700 text-white rounded-lg transition-colors font-semibold"
               >
                 Stay
@@ -1516,6 +2056,39 @@ export default function InnerBuilding() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Chair Interaction Modal */}
+      {showChairModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-[70]">
+          <div className="bg-gray-800 rounded-xl p-8 max-w-sm w-full mx-4 shadow-2xl">
+            <h2 className="text-2xl font-bold text-white mb-6 text-center">Chair</h2>
+            <div className="flex flex-col gap-3">
+              <button
+                onClick={handleSeat}
+                className="w-full py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors font-semibold"
+              >
+                Seat
+              </button>
+              <button
+                onClick={handleMoveOn}
+                className="w-full py-3 bg-gray-600 hover:bg-gray-700 text-white rounded-lg transition-colors font-semibold"
+              >
+                Move On
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Stand Up Button (when seated) */}
+      {isSeated && (
+        <button
+          onClick={handleStandUp}
+          className="fixed bottom-8 left-1/2 transform -translate-x-1/2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg shadow-lg z-50 font-semibold"
+        >
+          Stand Up
+        </button>
       )}
 
       {isLoading && (

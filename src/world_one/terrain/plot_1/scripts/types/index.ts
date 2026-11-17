@@ -64,6 +64,7 @@ export interface Door {
 
 export interface IndoorObject {
   type?: 'image' | 'furniture' | 'cupboard';
+  furnitureType?: 'table' | 'system_setup_table' | 'chair' | 'long_perfect_chair' | 'round_glass_table' | 'one_leg_table';
   image?: string;
   position: Position;
   width: number;
