@@ -4,7 +4,7 @@ import { PlotConfig } from '../plot_1/scripts/types/index';
  * Plot 11 configuration
  */
 export const plot_11Config: PlotConfig = {
-  position: { x: 2000, y: 3900 },
+  position: { x: -94000, y: -91000 },
   width: 1000,
   height: 800,
   shapes: [],
@@ -18,7 +18,10 @@ export const plot_11Config: PlotConfig = {
       hasDoor: true,
       doorPosition: { x: 0, y: 145 },
       doorImage: '',
-      sceneName: 'plot_11_building_1'
+      sceneName: 'plot_11_building_1',
+      cursorOffsetX: 0,
+      cursorOffsetY: -80,
+      building_name: 'Restaurant'
     },
     {
       image: 'small_building_roof_1',
@@ -28,7 +31,10 @@ export const plot_11Config: PlotConfig = {
       hasDoor: true,
       doorPosition: { x: 0, y: 125 },
       doorImage: '',
-      sceneName: 'plot_11_building_2'
+      sceneName: 'plot_11_building_2',
+      cursorOffsetX: 0,
+      cursorOffsetY: -80,
+      building_name: 'Cafe'
     }
   ],
   objCollision: [true, true],

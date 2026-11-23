@@ -18,6 +18,16 @@ export interface Shape {
   innerRadius?: number; // For star (inner radius)
 }
 
+export type DoorType = 'simple' | 'bank' | 'skyscraper' | 'automatic' | 'revolving';
+
+export interface DoorConfig {
+  width?: number;
+  height?: number;
+  rotation?: number; // Rotation in radians
+  type?: DoorType;
+  animationSpeed?: number; // Speed of door animation (0-1)
+}
+
 export interface BuildingRoof {
   image: string;
   position: Position;
@@ -26,9 +36,13 @@ export interface BuildingRoof {
   hasDoor: boolean;
   doorPosition?: Position;
   doorImage?: string;
+  doorConfig?: DoorConfig; // Door size, rotation, type configuration
   sceneName?: string; // Scene to load when entering through door
   isShop?: boolean; // True if this building is a shop
   shopId?: string; // Shop ID if this is a shop
+  building_name?: string; // Display name for the building
+  cursorOffsetX?: number; // X offset for cursor pointer
+  cursorOffsetY?: number; // Y offset for cursor pointer
 }
 
 export interface SoundConfig {
@@ -107,4 +121,14 @@ export interface DecorativeObject {
   text?: string; // For signs
   font?: string;
   fontSize?: number;
+  // Fountain-specific properties
+  waterHeight?: number; // How high the jets shoot
+  flowRate?: number; // Amount of water (affects particle density)
+  basinDepth?: number; // Visual depth of the basin
+  mistIntensity?: number; // How much vapor effect (0-1)
+  tierCount?: number; // Number of fountain levels (1-3)
+  waterColor?: string; // Color of the water
+  splashRadius?: number; // How far droplets spread
+  ambientVolume?: number; // Base volume level
+  maxDistance?: number; // How far sound can be heard
 }

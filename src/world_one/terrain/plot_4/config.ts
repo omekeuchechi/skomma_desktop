@@ -4,32 +4,58 @@ import { PlotConfig } from '../plot_1/scripts/types/index';
  * Plot 4 configuration
  */
 export const plot_4Config: PlotConfig = {
-  position: { x: 500, y: 1500 },
-  width: 1100,
-  height: 1000,
+  position: { x: -97590, y: -94300 },
+  width: 3200,
+  height: 2200,
   shapes: [],
   shapesPositions: [],
   buildingRoofs: [
     {
-      image: 'small_building_roof_1',
-      position: { x: 150, y: 200 },
-      width: 300,
-      height: 250,
+      image: 'duplex_roof',
+      position: { x: 450, y: -10 },
+      width: 1800,
+      height: 1700,
       hasDoor: true,
-      doorPosition: { x: 0, y: 125 },
+      doorPosition: { x: 0, y: 850 },
       doorImage: '',
-      sceneName: 'plot_4_building_1'
+      doorConfig: {
+        width: 300,
+        height: 50,
+        rotation: 0,
+        type: 'skyscraper',
+        animationSpeed: 1
+      },
+      sceneName: 'plot_4_building_1',
+      cursorOffsetX: 0,
+      cursorOffsetY: -80,
+      building_name: 'Residence'
     }
   ],
   objCollision: [true],
-  objSounds: []
+  objSounds: [],
+  decorativeObjects: [
+    {
+      type: 'tree',
+      position: { x: 1000, y: -500 },
+      radius: 45,
+      rotation: 0,
+      hasCollision: true
+    },
+    {
+      type: 'tree',
+      position: { x: -100, y: -500 },
+      radius: 45,
+      rotation: 0,
+      hasCollision: true
+    },
+  ]
 };
 
 /**
  * Asset paths for plot 4
  */
 export const plot_4Assets = {
-  small_building_roof_1: '/world_one/terrain/plot_1/assets/imgs/small_building_roof_1.jpeg',
+  duplex_roof: '/world_one/terrain/plot_1/assets/imgs/duplex_roof.jpg',
 };
 
 /**

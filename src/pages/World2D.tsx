@@ -28,6 +28,7 @@ export default function World2D() {
   const [passportPosition, setPassportPosition] = useState({ x: 2000, y: 2000 });
   const [cameraPosition, setCameraPosition] = useState({ x: 0, y: 0 });
   const [plotPositions, setPlotPositions] = useState<Array<{ x: number; y: number; width: number; height: number }>>([]);
+  const [roadPositions, setRoadPositions] = useState<Array<{ x: number; y: number; width: number; height: number }>>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeOverlay, setActiveOverlay] = useState<string | null>(null);
@@ -103,11 +104,18 @@ export default function World2D() {
       setPlotPositions(detail);
     };
 
+    const handleRoadPositionsUpdate = (event: Event) => {
+      const { detail } = event as CustomEvent<Array<{ x: number; y: number; width: number; height: number }>>;
+      setRoadPositions(detail);
+    };
+
     window.addEventListener('passportPositionUpdate', handlePositionUpdate);
     window.addEventListener('plotPositionsUpdate', handlePlotPositionsUpdate);
+    window.addEventListener('roadPositionsUpdate', handleRoadPositionsUpdate);
     return () => {
       window.removeEventListener('passportPositionUpdate', handlePositionUpdate);
       window.removeEventListener('plotPositionsUpdate', handlePlotPositionsUpdate);
+      window.removeEventListener('roadPositionsUpdate', handleRoadPositionsUpdate);
     };
   }, []);
 
@@ -117,7 +125,7 @@ export default function World2D() {
     if (gameInitializedRef.current) return;
     gameInitializedRef.current = true;
 
-    console.log('Container dimensions:', container.offsetWidth, container.offsetHeight);
+
 
     const config: Phaser.Types.Core.GameConfig = {
       type: Phaser.CANVAS,
@@ -132,7 +140,7 @@ export default function World2D() {
           PlotManager.preloadAssets(this);
         },
         create: function (this: Phaser.Scene) {
-          console.log('Scene create called');
+
           // --- World bounds & camera (no bounds - free movement) ---
           // this.cameras.main.setBounds is removed to allow free movement
 
@@ -174,6 +182,8 @@ export default function World2D() {
             graphics.lineTo(x, 100000);
             graphics.strokePath();
           }
+
+
 
           // --- Passport (player container) ---
           const passport = this.add.container(
@@ -228,11 +238,37 @@ export default function World2D() {
           // Store plot manager reference for mini-map
           plotManagerRef.current = plotManager;
 
+          // --- Road System (Fill the green ground with padding like box-model) ---
+          const roadContainer = this.add.container(0, 0);
+          roadContainer.setDepth(3);
+
+          // Position road at center of world (0, 0) to match mini-map center
+          // Size is smaller than movement bounds to show green ground at edges (padding)
+          const roadGroundX = 0;
+          const roadGroundY = 0;
+          const roadGroundSize = 199800; // 200000 total bounds - 10000 padding (5000 each side)
+
+          // Single solid rectangle covering the world - fully opaque
+          const solidRoad = this.add.rectangle(roadGroundX, roadGroundY, roadGroundSize, roadGroundSize, 0x1a1a1a);
+          solidRoad.setOrigin(0.5, 0.5);
+          roadContainer.add(solidRoad);
+
           // Broadcast plot positions to React
           const plotPositions = plotManager.getPlotPositions();
           window.dispatchEvent(
             new CustomEvent('plotPositionsUpdate', {
               detail: plotPositions,
+            })
+          );
+
+          // Broadcast road positions to React (single solid rectangle at center with padding)
+          const roadGrid: Array<{ x: number; y: number; width: number; height: number }> = [
+            { x: roadGroundX, y: roadGroundY, width: roadGroundSize, height: roadGroundSize }
+          ];
+
+          window.dispatchEvent(
+            new CustomEvent('roadPositionsUpdate', {
+              detail: roadGrid,
             })
           );
 
@@ -665,6 +701,7 @@ export default function World2D() {
       <MiniMap
         playerPosition={passportPosition}
         plotPositions={plotPositions}
+        roadPositions={roadPositions}
         worldBounds={{ minX: -100000, maxX: 100000, minY: -100000, maxY: 100000 }}
       />
 

@@ -3,10 +3,11 @@ import React from 'react';
 interface MiniMapProps {
   playerPosition: { x: number; y: number };
   plotPositions: Array<{ x: number; y: number; width: number; height: number }>;
+  roadPositions?: Array<{ x: number; y: number; width: number; height: number }>;
   worldBounds: { minX: number; maxX: number; minY: number; maxY: number };
 }
 
-export default function MiniMap({ playerPosition, plotPositions, worldBounds }: MiniMapProps) {
+export default function MiniMap({ playerPosition, plotPositions, roadPositions = [], worldBounds }: MiniMapProps) {
   const mapSize = 200;
   const scale = mapSize / (worldBounds.maxX - worldBounds.minX);
 
@@ -30,13 +31,35 @@ export default function MiniMap({ playerPosition, plotPositions, worldBounds }: 
 
         return (
           <div
-            key={index}
+            key={`plot-${index}`}
             className="absolute bg-gray-500 border border-gray-400"
             style={{
               left: plotMapX,
               top: plotMapY,
               width: plotMapWidth,
               height: plotMapHeight,
+              transform: 'translate(-50%, -50%)',
+            }}
+          />
+        );
+      })}
+
+      {/* Road markers */}
+      {roadPositions.map((road, index) => {
+        const roadMapX = (road.x - worldBounds.minX) * scale;
+        const roadMapY = (road.y - worldBounds.minY) * scale;
+        const roadMapWidth = road.width * scale;
+        const roadMapHeight = road.height * scale;
+
+        return (
+          <div
+            key={`road-${index}`}
+            className="absolute bg-gray-700 border border-gray-600"
+            style={{
+              left: roadMapX,
+              top: roadMapY,
+              width: roadMapWidth,
+              height: roadMapHeight,
               transform: 'translate(-50%, -50%)',
             }}
           />

@@ -21,7 +21,10 @@ export const plot_3Config: PlotConfig = {
       hasDoor: true,
       doorPosition: { x: 0, y: 150 },
       doorImage: '',
-      sceneName: 'plot_3_building_1'
+      sceneName: 'plot_3_building_1',
+      cursorOffsetX: 0,
+      cursorOffsetY: -80,
+      building_name: 'Old Building'
     },
     {
       image: 'npc_building_roof',
@@ -31,7 +34,10 @@ export const plot_3Config: PlotConfig = {
       hasDoor: true,
       doorPosition: { x: 0, y: 150 },
       doorImage: '',
-      sceneName: 'plot_3_building_2'
+      sceneName: 'plot_3_building_2',
+      cursorOffsetX: 0,
+      cursorOffsetY: -80,
+      building_name: 'NPC Building'
     }
   ],
   objCollision: [true, true],
@@ -39,13 +45,13 @@ export const plot_3Config: PlotConfig = {
   decorativeObjects: [
     {
       type: 'sign',
-      position: { x: -500, y: 0 },
+      position: { x: -480, y: 0 },
       width: 300,
       height: 200,
       color: '#ffffff',
       text: 'Welcome To Skomma (S.P.C) 🙋‍♀️🌾',
       fontSize: 18,
-      rotation: 1.5708, // 90 degrees in radians, 3.14 180 degrees, -1.57 -90 degrees
+      rotation: 0, // 90 degrees in radians, 3.14 180 degrees, -1.57 -90 degrees
       hasCollision: true
     },
     {
@@ -54,7 +60,16 @@ export const plot_3Config: PlotConfig = {
       radius: 40,
       size: 1.3,
       rotation: 0,
-      hasCollision: true
+      hasCollision: true,
+      waterHeight: 20,
+      flowRate: 0.7,
+      basinDepth: 10,
+      mistIntensity: 0.4,
+      tierCount: 1,
+      waterColor: '#4fc3f7',
+      splashRadius: 25,
+      ambientVolume: 0.6,
+      maxDistance: 2000
     },
     {
       type: 'tree',

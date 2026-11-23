@@ -108,3 +108,50 @@ See the `docs/` folder:
 ## License
 
 Proprietary — part of the Skomma startup project.
+
+
+# Plots
+
+## Plot 1
+
+Duplex Building
+Duplex House
+Small House
+Cottage
+## Plot 2
+
+Market Building
+## Plot 3 (already had names)
+
+Old Building
+NPC Building
+## Plot 4
+
+Residence
+## Plot 5
+
+Apartment
+## Plot 6
+
+Shop
+## Plot 7
+
+Villa
+Guest House
+## Plot 8
+
+Office
+## Plot 9
+
+Library
+School
+## Plot 10
+
+Hotel
+## Plot 11
+
+Restaurant
+Cafe
+
+## Road Color
+0x3a3a3a

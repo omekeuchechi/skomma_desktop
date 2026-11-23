@@ -49,9 +49,9 @@ export class PlotManager {
   private passport: Phaser.GameObjects.Container;
   private passportSize: number;
   private callbacks: PlotManagerCallbacks;
-  private waterfallSound?: any;
   private lastCollisionTime: number = 0;
   private collisionCooldown: number = 500; // 500ms cooldown between collision sounds
+  private isSoundPlaying: boolean = false; // Track if sound is currently playing
 
   constructor(
     scene: Phaser.Scene,
@@ -229,9 +229,12 @@ export class PlotManager {
    * Call this in the update loop
    */
   public updateFountainSound(passportX: number, passportY: number): void {
-    if (this.fountainObjects.length === 0) return;
+    if (this.fountainObjects.length === 0) {
+      return;
+    }
 
     let closestDistance = Infinity;
+    let fountainConfig: any = null;
 
     // Find closest fountain (use center-to-center distance)
     for (const fountain of this.fountainObjects) {
@@ -239,53 +242,66 @@ export class PlotManager {
         const fountainBounds = (fountain as any).getBounds();
         const fountainCenterX = fountainBounds.x + fountainBounds.width / 2;
         const fountainCenterY = fountainBounds.y + fountainBounds.height / 2;
-        
+
         const distance = Math.sqrt(
           Math.pow(passportX - fountainCenterX, 2) +
           Math.pow(passportY - fountainCenterY, 2)
         );
-        
+
         if (distance < closestDistance) {
           closestDistance = distance;
+          // Get fountain-specific config if available
+          fountainConfig = (fountain as any).getData('fountainConfig');
         }
       } catch (e) {
         continue;
       }
     }
 
+    // Use fountain-specific config or defaults
+    const maxDistance = fountainConfig?.maxDistance || 1500;
+    const baseVolume = fountainConfig?.ambientVolume || 0.5;
+
     // Play or adjust waterfall sound based on distance
-    const maxDistance = 800; // Distance at which sound is inaudible
-    
     if (closestDistance < maxDistance) {
-      // Calculate volume: 1.0 at distance 0, fades to 0.2 at maxDistance
-      // Increased to 1.0 for maximum volume when very close
-      const volume = Math.max(0.2, 1.0 - (closestDistance / maxDistance));
-      
-      if (!this.waterfallSound) {
+      // Calculate volume using natural hearing decay (exponential)
+      // More realistic: sound drops quickly at first, then gradually
+      const normalizedDistance = closestDistance / maxDistance;
+      const volume = baseVolume * Math.pow(1 - normalizedDistance, 2);
+
+      // Only start sound if not already playing
+      if (!this.isSoundPlaying) {
         try {
-          this.waterfallSound = this.scene.sound.play('waterfall', { volume, loop: true });
+          this.scene.sound.play('waterfall', { volume, loop: true });
+          this.isSoundPlaying = true;
         } catch (e) {
-          console.error('Failed to play waterfall sound:', e);
+          // Ignore AudioContext errors, just mark as not playing
+          this.isSoundPlaying = false;
         }
       } else {
+        // Sound is playing, just adjust volume
         try {
-          if ((this.waterfallSound as any).setVolume) {
-            (this.waterfallSound as any).setVolume(volume);
+          const sound = this.scene.sound.get('waterfall');
+          if (sound) {
+            (sound as any).setVolume(volume);
           }
         } catch (e) {
-          console.error('Failed to set waterfall sound volume:', e);
+          // Ignore errors, will try to restart next frame
         }
       }
     } else {
-      // Mute the sound instead of stopping it (more reliable)
-      if (this.waterfallSound) {
+      // Mute instead of stopping to avoid AudioContext issues
+      if (this.isSoundPlaying) {
         try {
-          if ((this.waterfallSound as any).setVolume) {
-            (this.waterfallSound as any).setVolume(0);
+          const sound = this.scene.sound.get('waterfall');
+          if (sound) {
+            (sound as any).setVolume(0);
           }
         } catch (e) {
-          console.error('Failed to mute waterfall sound:', e);
+          // Ignore errors
         }
+        // Still mark as playing but muted
+        // this.isSoundPlaying = true; // Keep this true so it can be unmuted
       }
     }
   }
@@ -315,7 +331,7 @@ export class PlotManager {
     if (overlappingDoor && overlappingDoor !== this.activeDoor && !showDoorModal) {
       this.activeDoor = overlappingDoor;
 
-      checkDoorCollision(this.passport, overlappingDoor, this.scene, (sceneName: string, doorPosition?: { x: number; y: number }, isShop?: boolean, shopId?: string) => {
+      checkDoorCollision(this.passport, overlappingDoor, this.scene, (sceneName: string, _doorPosition?: { x: number; y: number }, isShop?: boolean, shopId?: string) => {
         // Check if this is a shop
         if (isShop && shopId) {
           // For shops, navigate to shop scene with dynamic shopId

@@ -1,13 +1,13 @@
 import Phaser from 'phaser';
-import { PlotConfig, Position, BuildingRoof } from '../types/index';
+import { PlotConfig, Position, BuildingRoof, DoorConfig } from '../types/index';
 import { createDoor } from '../services/doorService';
 import { shopAssignmentService } from '@/shop/services/shopAssignment';
 
 /**
- * Door dimensions used for every building in the plot
+ * Default door dimensions if not specified in building config
  */
-export const DOOR_WIDTH = 150;
-export const DOOR_HEIGHT = 20;
+export const DEFAULT_DOOR_WIDTH = 150;
+export const DEFAULT_DOOR_HEIGHT = 20;
 
 /**
  * Space kept between the building and the passport when exiting indoors
@@ -47,14 +47,25 @@ export function createPlotDoors(
       }
     }
 
+    // Use door config from building or defaults
+    const doorConfig: DoorConfig = building.doorConfig || {};
+    const doorWidth = doorConfig.width || DEFAULT_DOOR_WIDTH;
+    const doorHeight = doorConfig.height || DEFAULT_DOOR_HEIGHT;
+    const doorRotation = doorConfig.rotation || 0;
+    const doorType = doorConfig.type || 'simple';
+    const doorAnimationSpeed = doorConfig.animationSpeed || 1;
+
     const door = createDoor(scene, {
       position: { x: absoluteDoorX, y: absoluteDoorY },
-      width: DOOR_WIDTH,
-      height: DOOR_HEIGHT,
+      width: doorWidth,
+      height: doorHeight,
       sceneName: building.sceneName as string,
       soundKey: 'opening_door',
       isShop: building.isShop,
-      shopId: dynamicShopId
+      shopId: dynamicShopId,
+      rotation: doorRotation,
+      type: doorType,
+      animationSpeed: doorAnimationSpeed
     });
     door.setDepth(20);
     doors.push(door);
@@ -138,11 +149,16 @@ function isBlocked(
 
     // Doors trigger entering a scene, so they must be clear too
     if (building.doorPosition) {
+      // Use door config if available, otherwise use defaults
+      const doorConfig: DoorConfig = building.doorConfig || {};
+      const doorWidth = doorConfig.width || DEFAULT_DOOR_WIDTH;
+      const doorHeight = doorConfig.height || DEFAULT_DOOR_HEIGHT;
+
       const door = {
-        left: config.position.x + building.position.x + building.doorPosition.x - DOOR_WIDTH / 2,
-        right: config.position.x + building.position.x + building.doorPosition.x + DOOR_WIDTH / 2,
-        top: config.position.y + building.position.y + building.doorPosition.y - DOOR_HEIGHT / 2,
-        bottom: config.position.y + building.position.y + building.doorPosition.y + DOOR_HEIGHT / 2
+        left: config.position.x + building.position.x + building.doorPosition.x - doorWidth / 2,
+        right: config.position.x + building.position.x + building.doorPosition.x + doorWidth / 2,
+        top: config.position.y + building.position.y + building.doorPosition.y - doorHeight / 2,
+        bottom: config.position.y + building.position.y + building.doorPosition.y + doorHeight / 2
       };
 
       if (overlaps(door)) return true;

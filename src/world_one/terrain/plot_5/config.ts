@@ -4,7 +4,7 @@ import { PlotConfig } from '../plot_1/scripts/types/index';
  * Plot 5 configuration
  */
 export const plot_5Config: PlotConfig = {
-  position: { x: 2000, y: 1500 },
+  position: { x: -94000, y: -95000 },
   width: 1300,
   height: 1200,
   shapes: [],
@@ -18,7 +18,10 @@ export const plot_5Config: PlotConfig = {
       hasDoor: true,
       doorPosition: { x: 0, y: 175 },
       doorImage: '',
-      sceneName: 'plot_5_building_1'
+      sceneName: 'plot_5_building_1',
+      cursorOffsetX: 0,
+      cursorOffsetY: -80,
+      building_name: 'Apartment'
     }
   ],
   objCollision: [true],

@@ -280,7 +280,7 @@ function createBuilding(
   building: BuildingRoof,
   hasCollision: boolean
 ): Phaser.GameObjects.Container | null {
-  const { image, position, width, height, hasDoor, doorPosition, doorImage, sceneName } = building;
+  const { image, position, width, height, hasDoor, doorPosition, doorImage, sceneName, building_name, cursorOffsetX, cursorOffsetY } = building;
 
   const buildingContainer = scene.add.container(position.x, position.y);
 
@@ -290,6 +290,45 @@ function createBuilding(
   roof.displayWidth = width;
   roof.displayHeight = height;
   buildingContainer.add(roof);
+
+  // Add blue cursor-like pointer on top of building
+  const cursorGraphics = scene.add.graphics();
+  cursorGraphics.fillStyle(0x0066ff, 1);
+  // Draw triangle shape (like a football cursor)
+  cursorGraphics.beginPath();
+  cursorGraphics.moveTo(0, -height / 2 + 35);
+  cursorGraphics.lineTo(-8, -height / 2 + 20);
+  cursorGraphics.lineTo(8, -height / 2 + 20);
+  cursorGraphics.closePath();
+  cursorGraphics.fillPath();
+  cursorGraphics.setDepth(100);
+  cursorGraphics.setPosition(cursorOffsetX || 0, cursorOffsetY || 0);
+  buildingContainer.add(cursorGraphics);
+
+  // Add cursor animation (subtle bounce)
+  const baseY = cursorOffsetY || 0;
+  scene.tweens.add({
+    targets: cursorGraphics,
+    y: { from: baseY, to: baseY + 5 },
+    duration: 1000,
+    yoyo: true,
+    repeat: -1,
+    ease: 'Sine.easeInOut'
+  });
+
+  // Add building name text (positioned right above cursor)
+  if (building_name) {
+    const nameText = scene.add.text(0, -height / 2 - 25, building_name, {
+      fontSize: '14px',
+      fontFamily: 'Arial',
+      color: '#ffffff',
+      backgroundColor: '#0066ff',
+      padding: { x: 4, y: 2 }
+    });
+    nameText.setOrigin(0.5, 0.5);
+    nameText.setDepth(101);
+    buildingContainer.add(nameText);
+  }
 
   // Add door if specified
   if (hasDoor && doorPosition) {
@@ -420,147 +459,214 @@ function createDecorativeObject(
         if (hasCollision) fountain.setData('hasCollision', true);
         return fountain;
       } else {
+        // Enhanced fountain properties
+        const waterHeight = obj.waterHeight || 15;
+        const flowRate = obj.flowRate || 0.5;
+        const mistIntensity = obj.mistIntensity || 0.3;
+        const tierCount = obj.tierCount || 1;
+        const waterColorValue = obj.waterColor ? parseInt(obj.waterColor.replace('#', '0x'), 16) : 0x5bb3e6;
+        const splashRadius = obj.splashRadius || 20;
+        const ambientVolume = obj.ambientVolume || 0.5;
+        const maxSoundDistance = obj.maxDistance || 1500;
+
         const fountainRadius = (radius || 50) * scale;
         const basinWidth = 10 * scale;
         const fountainContainer = scene.add.container(position.x, position.y);
         fountainContainer.setScale(scale);
 
-        // Static base graphics
+        // Store fountain config for sound system
+        fountainContainer.setData('fountainConfig', {
+          ambientVolume,
+          maxDistance: maxSoundDistance
+        });
+
+        // Multi-tier base (if tierCount > 1)
+        for (let tier = 0; tier < tierCount; tier++) {
+          const tierRadius = fountainRadius * (1 - tier * 0.25);
+          const tierY = -tier * 20;
+
+          const tierGraphics = scene.add.graphics();
+          tierGraphics.fillStyle(0x8a8a8a - tier * 0x101010, 1);
+          tierGraphics.fillCircle(0, tierY, tierRadius);
+          tierGraphics.fillStyle(0x6e6e6e - tier * 0x101010, 1);
+          tierGraphics.fillCircle(0, tierY, tierRadius - basinWidth);
+          tierGraphics.fillStyle(waterColorValue, 1);
+          tierGraphics.fillCircle(0, tierY, tierRadius - basinWidth - 3);
+          fountainContainer.add(tierGraphics);
+        }
+
+        // Main basin
         const baseGraphics = scene.add.graphics();
-        baseGraphics.fillStyle(0x9e9e9e, 1);
+        baseGraphics.fillStyle(0x8a8a8a, 1);
         baseGraphics.fillCircle(0, 0, fountainRadius);
-        baseGraphics.fillStyle(0x757575, 1);
+        baseGraphics.fillStyle(0x6e6e6e, 1);
         baseGraphics.fillCircle(0, 0, fountainRadius - basinWidth);
-        baseGraphics.fillStyle(0x4fc3f7, 1);
+        baseGraphics.fillStyle(waterColorValue, 1);
         baseGraphics.fillCircle(0, 0, fountainRadius - basinWidth - 3);
-        baseGraphics.fillStyle(0x0288d1, 1);
+        baseGraphics.fillStyle(0x2b7cb8, 1);
         baseGraphics.fillCircle(0, 0, fountainRadius * 0.4);
-        baseGraphics.fillStyle(0x616161, 1);
+        baseGraphics.fillStyle(0x4a4a4a, 1);
         baseGraphics.fillCircle(0, 0, 8);
         fountainContainer.add(baseGraphics);
 
-        // Create expanding ripple effect
+        // Multiple water jets (3 jets at different positions)
+        const jetPositions = [
+          { x: 0, y: -5 },
+          { x: -8, y: -3 },
+          { x: 8, y: -3 }
+        ];
+
+        jetPositions.forEach((jetPos, index) => {
+          const jetHeight = waterHeight * (0.8 + index * 0.2);
+          const jet = scene.add.circle(jetPos.x, jetPos.y, 3, waterColorValue);
+          jet.setAlpha(0.6);
+          fountainContainer.add(jet);
+
+          scene.tweens.add({
+            targets: jet,
+            y: jetPos.y - jetHeight,
+            scale: { from: 1, to: 0.5 },
+            alpha: { from: 0.6, to: 0.3 },
+            duration: 400 + index * 100,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut'
+          });
+        });
+
+        // Water ripples from basin
         function createRipple() {
           const ripple = scene.add.graphics();
-          ripple.lineStyle(2, 0x81d4fa, 0.8);
-          ripple.strokeCircle(0, 0, 8);
+          ripple.lineStyle(1, waterColorValue, 0.4);
+          ripple.strokeCircle(0, 0, fountainRadius * 0.3);
           fountainContainer.add(ripple);
 
           scene.tweens.add({
             targets: ripple,
-            props: {
-              scale: { from: 1, to: 4 },
-              alpha: { from: 0.8, to: 0 }
-            },
-            duration: 2000,
-            ease: 'Quad.easeOut',
+            scale: { from: 1, to: 2.5 },
+            alpha: { from: 0.4, to: 0 },
+            duration: 3000,
+            ease: 'Sine.easeOut',
             onComplete: () => {
               ripple.destroy();
             }
           });
         }
 
-        // Spawn ripples continuously
         scene.time.addEvent({
-          delay: 400,
+          delay: 1500,
           callback: createRipple,
           loop: true
         });
 
-        // Create water spray particles
-        function createSprayParticle() {
-          const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
-          const distance = Phaser.Math.FloatBetween(5, 15);
-          const startX = Math.cos(angle) * distance;
-          const startY = Math.sin(angle) * distance - 15;
-
-          const particle = scene.add.circle(startX, startY, Phaser.Math.FloatBetween(2, 4), 0x81d4fa);
-          particle.setAlpha(Phaser.Math.FloatBetween(0.5, 0.8));
-          fountainContainer.add(particle);
-
-          const targetX = startX + Phaser.Math.FloatBetween(-10, 10);
-          const targetY = startY + Phaser.Math.FloatBetween(10, 20);
-
-          scene.tweens.add({
-            targets: particle,
-            x: targetX,
-            y: targetY,
-            alpha: 0,
-            scale: { from: 1, to: 0.5 },
-            duration: Phaser.Math.FloatBetween(600, 1000),
-            ease: 'Quad.easeIn',
-            onComplete: () => {
-              particle.destroy();
-            }
-          });
-        }
-
-        // Spawn spray particles frequently
-        scene.time.addEvent({
-          delay: 100,
-          callback: createSprayParticle,
-          loop: true
-        });
-
-        // Create falling droplets from spout
-        function createFallingDroplet() {
-          const startX = Phaser.Math.FloatBetween(-4, 4);
-          const droplet = scene.add.circle(startX, -15, Phaser.Math.FloatBetween(2, 3), 0x4fc3f7);
-          droplet.setAlpha(0.7);
+        // Water droplets falling from jets
+        function createDroplet() {
+          const jetIndex = Phaser.Math.Between(0, jetPositions.length - 1);
+          const jetPos = jetPositions[jetIndex];
+          const startX = jetPos.x + Phaser.Math.FloatBetween(-3, 3);
+          const droplet = scene.add.circle(startX, jetPos.y - waterHeight, Phaser.Math.FloatBetween(1.5, 2.5), waterColorValue);
+          droplet.setAlpha(0.6);
           fountainContainer.add(droplet);
+
+          const targetX = startX + Phaser.Math.FloatBetween(-splashRadius, splashRadius);
 
           scene.tweens.add({
             targets: droplet,
-            y: 10,
+            x: targetX,
+            y: 8,
             alpha: 0,
-            duration: Phaser.Math.FloatBetween(400, 700),
-            ease: 'Bounce.easeOut',
+            scale: { from: 1, to: 0.4 },
+            duration: Phaser.Math.FloatBetween(500, 800),
+            ease: 'Quad.easeIn',
             onComplete: () => {
               droplet.destroy();
+              // Create small splash when droplet hits water
+              createSplash(targetX, 8);
             }
           });
         }
 
-        // Spawn falling droplets
+        // Splash effect when droplet hits basin
+        function createSplash(x: number, y: number) {
+          const splash = scene.add.graphics();
+          splash.lineStyle(1, 0xffffff, 0.6);
+          splash.strokeCircle(x, y, 3);
+          fountainContainer.add(splash);
+
+          scene.tweens.add({
+            targets: splash,
+            scale: { from: 1, to: 3 },
+            alpha: { from: 0.6, to: 0 },
+            duration: 400,
+            ease: 'Quad.easeOut',
+            onComplete: () => {
+              splash.destroy();
+            }
+          });
+        }
+
+        // Spawn droplets based on flow rate
+        const dropletDelay = Math.floor(300 / flowRate);
         scene.time.addEvent({
-          delay: 150,
-          callback: createFallingDroplet,
+          delay: dropletDelay,
+          callback: createDroplet,
           loop: true
         });
 
-        // Central water spray (continuous upward spray)
-        const sprayCenter = scene.add.circle(0, -12, 6, 0x81d4fa);
-        sprayCenter.setAlpha(0.6);
-        fountainContainer.add(sprayCenter);
+        // Mist/vapor effect
+        if (mistIntensity > 0) {
+          function createMist() {
+            const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
+            const distance = Phaser.Math.FloatBetween(15, 30);
+            const mist = scene.add.circle(
+              Math.cos(angle) * distance,
+              Math.sin(angle) * distance - 10,
+              Phaser.Math.FloatBetween(3, 6),
+              0xffffff
+            );
+            mist.setAlpha(0);
+            mist.setBlendMode(Phaser.BlendModes.ADD);
+            fountainContainer.add(mist);
 
-        scene.tweens.add({
-          targets: sprayCenter,
-          y: -20,
-          scale: { from: 1, to: 0.3 },
-          alpha: { from: 0.6, to: 0.2 },
-          duration: 300,
-          yoyo: true,
-          repeat: -1,
-          ease: 'Sine.easeInOut'
-        });
+            scene.tweens.add({
+              targets: mist,
+              alpha: { from: 0, to: mistIntensity * 0.3 },
+              y: mist.y - 20,
+              scale: { from: 1, to: 2 },
+              duration: Phaser.Math.FloatBetween(2000, 3000),
+              ease: 'Sine.easeOut',
+              onComplete: () => {
+                mist.destroy();
+              }
+            });
+          }
 
-        // Sparkle effect (random positions)
+          scene.time.addEvent({
+            delay: 500,
+            callback: createMist,
+            loop: true
+          });
+        }
+
+        // Light reflections/sparkles
         function createSparkle() {
           const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
           const distance = Phaser.Math.FloatBetween(10, 25);
           const sparkle = scene.add.circle(
             Math.cos(angle) * distance,
-            Math.sin(angle) * distance - 10,
+            Math.sin(angle) * distance - 8,
             Phaser.Math.FloatBetween(1, 2),
             0xffffff
           );
           sparkle.setAlpha(0);
+          sparkle.setBlendMode(Phaser.BlendModes.ADD);
           fountainContainer.add(sparkle);
 
           scene.tweens.add({
             targets: sparkle,
-            alpha: { from: 0, to: 0.8 },
-            duration: Phaser.Math.FloatBetween(250, 400),
+            alpha: { from: 0, to: 0.5 },
+            scale: { from: 1, to: 1.5 },
+            duration: Phaser.Math.FloatBetween(300, 500),
             yoyo: true,
             repeat: 1,
             ease: 'Sine.easeInOut',
@@ -570,11 +676,26 @@ function createDecorativeObject(
           });
         }
 
-        // Spawn sparkles randomly
         scene.time.addEvent({
-          delay: 300,
+          delay: 600,
           callback: createSparkle,
           loop: true
+        });
+
+        // Ambient glow from water
+        const waterGlow = scene.add.circle(0, 0, fountainRadius * 0.5, waterColorValue);
+        waterGlow.setAlpha(0.1);
+        waterGlow.setBlendMode(Phaser.BlendModes.ADD);
+        fountainContainer.add(waterGlow);
+
+        scene.tweens.add({
+          targets: waterGlow,
+          alpha: { from: 0.1, to: 0.15 },
+          scale: { from: 1, to: 1.1 },
+          duration: 3000,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut'
         });
 
         if (rotation) fountainContainer.setRotation(rotation);
@@ -585,6 +706,10 @@ function createDecorativeObject(
           collisionRect.setOrigin(0.5, 0.5);
           collisionRect.setData('hasCollision', true);
           collisionRect.setData('objectType', 'fountain');
+          collisionRect.setData('fountainConfig', {
+            ambientVolume,
+            maxDistance: maxSoundDistance
+          });
           fountainContainer.add(collisionRect);
         }
 
