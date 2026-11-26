@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { getTimeOfDay, type TimeOfDay } from '../utils';
 
 interface PassportWithModeProps {
   x: number;
@@ -15,6 +16,16 @@ export default function PassportWithMode({ x: _x, y: _y, size, userName, display
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [webcamError, setWebcamError] = useState(false);
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(getTimeOfDay());
+
+  // Update time of day every minute
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTimeOfDay(getTimeOfDay());
+    }, 60000); // Update every minute
+
+    return () => clearInterval(interval);
+  }, []);
 
   // Reset webcam error when switching to video mode
   useEffect(() => {
@@ -80,6 +91,13 @@ export default function PassportWithMode({ x: _x, y: _y, size, userName, display
 
   const initials = getInitials(actualDisplayName);
 
+  // Calculate dynamic colors based on time of day
+  const imageModeBg = timeOfDay.isNight ? '#2a5a8f' : '#4a90e2';
+  const dropdownBg = timeOfDay.isNight ? '#1a1a1a' : '#333333';
+  const textColor = timeOfDay.isNight ? '#e0e0e0' : '#ffffff';
+  const shadowIntensity = timeOfDay.isNight ? '0 4px 12px rgba(0,0,0,0.5)' : '0 2px 8px rgba(0,0,0,0.3)';
+  const nightOverlay = timeOfDay.darkness > 0.2 ? `rgba(0, 0, 30, ${timeOfDay.darkness * 0.3})` : 'transparent';
+
   return (
     <div
       style={{
@@ -104,6 +122,21 @@ export default function PassportWithMode({ x: _x, y: _y, size, userName, display
               pointerEvents: 'none',
             }}
           />
+          {/* Night overlay for video */}
+          {timeOfDay.darkness > 0.2 && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                backgroundColor: nightOverlay,
+                borderRadius: '8px',
+                pointerEvents: 'none',
+              }}
+            />
+          )}
           {webcamError && (
             <div
               style={{
@@ -112,12 +145,12 @@ export default function PassportWithMode({ x: _x, y: _y, size, userName, display
                 left: 0,
                 width: '100%',
                 height: '100%',
-                backgroundColor: '#333333',
+                backgroundColor: dropdownBg,
                 borderRadius: '8px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#ffffff',
+                color: textColor,
                 fontSize: '12px',
               }}
             >
@@ -133,17 +166,33 @@ export default function PassportWithMode({ x: _x, y: _y, size, userName, display
           style={{
             width: '100%',
             height: '100%',
-            backgroundColor: '#4a90e2',
+            backgroundColor: imageModeBg,
             borderRadius: '8px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             fontSize: `${size / 2}px`,
-            color: '#ffffff',
+            color: textColor,
             fontWeight: 'bold',
+            position: 'relative',
           }}
         >
           {initials}
+          {/* Night overlay */}
+          {timeOfDay.darkness > 0.2 && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                backgroundColor: nightOverlay,
+                borderRadius: '8px',
+                pointerEvents: 'none',
+              }}
+            />
+          )}
         </div>
       )}
 
@@ -160,9 +209,10 @@ export default function PassportWithMode({ x: _x, y: _y, size, userName, display
           alignItems: 'center',
           justifyContent: 'center',
           fontSize: '16px',
-          color: '#ffffff',
+          color: textColor,
           fontWeight: 'bold',
           pointerEvents: 'auto',
+          textShadow: timeOfDay.isNight ? '0 0 4px rgba(255,255,255,0.5)' : 'none',
         }}
         onClick={() => setShowDropdown(!showDropdown)}
       >
@@ -176,21 +226,29 @@ export default function PassportWithMode({ x: _x, y: _y, size, userName, display
             position: 'absolute',
             top: 0,
             right: '-130px',
-            backgroundColor: '#333333',
+            backgroundColor: dropdownBg,
             borderRadius: '8px',
             padding: '8px',
             minWidth: '120px',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+            boxShadow: shadowIntensity,
             pointerEvents: 'auto',
+            border: timeOfDay.isNight ? '1px solid rgba(255,255,255,0.1)' : 'none',
           }}
         >
           <div
             style={{
               padding: '8px',
               cursor: 'pointer',
-              color: mode === 'video' ? '#00ff00' : '#ffffff',
+              color: mode === 'video' ? '#00ff00' : textColor,
               borderRadius: '4px',
               pointerEvents: 'auto',
+              transition: 'background-color 0.2s',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = timeOfDay.isNight ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.05)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = 'transparent';
             }}
             onClick={() => {
               setMode('video');
@@ -203,9 +261,16 @@ export default function PassportWithMode({ x: _x, y: _y, size, userName, display
             style={{
               padding: '8px',
               cursor: 'pointer',
-              color: mode === 'image' ? '#00ff00' : '#ffffff',
+              color: mode === 'image' ? '#00ff00' : textColor,
               borderRadius: '4px',
               pointerEvents: 'auto',
+              transition: 'background-color 0.2s',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = timeOfDay.isNight ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.05)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = 'transparent';
             }}
             onClick={() => {
               setMode('image');

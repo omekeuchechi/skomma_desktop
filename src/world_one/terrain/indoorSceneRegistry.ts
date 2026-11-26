@@ -5,6 +5,7 @@ import { plot1Building1Config, plot1Building2Config, plot1Building3Config, plot1
 import { plot2Building1Config } from './plot_2/indoor.config';
 import { plot3Building1Config, plot3Building2Config } from './plot_3/indoor.config';
 import { plot4Building1Config } from './plot_4/indoor.config';
+import { plot4GarageConfig } from './plot_4/garage.config';
 import { plot5Building1Config } from './plot_5/indoor.config';
 import { plot6Building1Config } from './plot_6/indoor.config';
 import { plot7Building1Config, plot7Building2Config } from './plot_7/indoor.config';
@@ -33,6 +34,7 @@ export const INDOOR_SCENE_REGISTRY: Record<string, BuildingSceneConfig> = {
 
   // Plot 4 buildings
   'plot_4_building_1': plot4Building1Config,
+  'plot_4_garage': plot4GarageConfig,
 
   // Plot 5 buildings
   'plot_5_building_1': plot5Building1Config,

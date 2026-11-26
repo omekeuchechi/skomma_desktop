@@ -1201,6 +1201,69 @@ export default function InnerBuilding() {
                 container: productContainer,
                 productAreas: productAreas
               });
+            } else if (objType === 'parking_space') {
+              // Create parking space marking
+              const parkingWidth = obj.width;
+              const parkingHeight = obj.height;
+              const parkingX = obj.position.x;
+              const parkingY = obj.position.y;
+              const parkingNumber = obj.parkingNumber || 0;
+
+              const parkingContainer = this.add.container(parkingX, parkingY);
+
+              // Parking space rectangle outline
+              const parkingOutline = this.add.graphics();
+              parkingOutline.lineStyle(3, 0xffeb3b, 0.8);
+              parkingOutline.strokeRect(-parkingWidth / 2, -parkingHeight / 2, parkingWidth, parkingHeight);
+              parkingContainer.add(parkingOutline);
+
+              // Parking number text
+              const numberText = this.add.text(
+                0,
+                -parkingHeight / 2 + 20,
+                parkingNumber.toString(),
+                {
+                  fontSize: '18px',
+                  fontFamily: 'Arial',
+                  color: '#ffeb3b',
+                  fontStyle: 'bold'
+                }
+              );
+              numberText.setOrigin(0.5, 0.5);
+              parkingContainer.add(numberText);
+
+              // Parking space indicator (P icon)
+              const pText = this.add.text(
+                0,
+                parkingHeight / 2 - 20,
+                'P',
+                {
+                  fontSize: '24px',
+                  fontFamily: 'Arial',
+                  color: '#ffeb3b',
+                  fontStyle: 'bold'
+                }
+              );
+              pText.setOrigin(0.5, 0.5);
+              parkingContainer.add(pText);
+
+              // Set depth so it appears on floor
+              parkingContainer.setDepth(10);
+
+              // Store collision data if needed
+              if (obj.collision) {
+                const parkingRect = this.add.rectangle(0, 0, parkingWidth, parkingHeight, 0x000000, 0);
+                parkingRect.setOrigin(0.5, 0.5);
+                parkingRect.setData('hasCollision', true);
+                parkingRect.setData('collisionBounds', {
+                  x: parkingX,
+                  y: parkingY,
+                  width: parkingWidth,
+                  height: parkingHeight
+                });
+                parkingContainer.add(parkingRect);
+                collisionObjects.push(parkingRect);
+              }
             }
           });
 
@@ -1481,7 +1544,13 @@ export default function InnerBuilding() {
           const minX = passportScreenSize / 2;
           const maxX = width - passportScreenSize / 2;
           const minY = passportScreenSize / 2;
-          const maxY = height - passportScreenSize / 2;
+          
+          // Adjust maxY to allow reaching exit door if it's near the bottom
+          let maxY = height - passportScreenSize / 2;
+          if (exitDoor && exitDoor.position.y > height - 100) {
+            // Allow movement to reach the door area
+            maxY = height + 50; // Allow going slightly beyond the bounds to reach the door
+          }
 
           // Camera setup for indoor scene
           this.cameras.main.setBounds(0, 0, width, height);
@@ -1674,11 +1743,12 @@ export default function InnerBuilding() {
               });
               window.dispatchEvent(positionUpdate);
 
-              // Check exit door collision
+              // Check exit door collision (only if exit door exists)
               const exitDoorRef = (window as { exitDoor?: Phaser.GameObjects.Container }).exitDoor;
-              const setShowDoorModal = (window as { setShowDoorModal?: (show: boolean) => void }).setShowDoorModal;
-              const playDoorOpenAnimation = (window as { playDoorOpenAnimation?: () => void }).playDoorOpenAnimation;
-              if (exitDoorRef) {
+              if (exitDoorRef && exitDoor) {
+                const setShowDoorModal = (window as { setShowDoorModal?: (show: boolean) => void }).setShowDoorModal;
+                const playDoorOpenAnimation = (window as { playDoorOpenAnimation?: () => void }).playDoorOpenAnimation;
+                
                 const doorBounds = exitDoorRef.getBounds();
                 // Expand bounds significantly for easier collision detection
                 const expandedBounds = Phaser.Geom.Rectangle.Clone(doorBounds);

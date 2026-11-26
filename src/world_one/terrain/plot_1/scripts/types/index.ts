@@ -66,6 +66,7 @@ export interface PlotConfig {
   objCollision: boolean[];
   objSounds: SoundConfig[];
   decorativeObjects?: DecorativeObject[];
+  lightFixtures?: LightFixture[]; // Lighting fixtures for the plot
 }
 
 export interface Door {
@@ -77,7 +78,7 @@ export interface Door {
 }
 
 export interface IndoorObject {
-  type?: 'image' | 'furniture' | 'cupboard';
+  type?: 'image' | 'furniture' | 'cupboard' | 'parking_space';
   furnitureType?: 'table' | 'system_setup_table' | 'chair' | 'long_perfect_chair' | 'round_glass_table' | 'one_leg_table';
   image?: string;
   position: Position;
@@ -89,10 +90,12 @@ export interface IndoorObject {
   rotation?: number; // Rotation in radians
   isShop?: boolean; // For cupboard type - indicates this is a shop display
   shopId?: string; // For cupboard type - shop ID to display products
+  parkingNumber?: number; // For parking space type - the parking spot number
 }
 
 export interface BuildingSceneConfig {
   sceneName: string;
+  position?: Position; // Position of the building in the world
   width: number;
   height: number;
   floorTexture?: string;
@@ -108,7 +111,7 @@ export interface BuildingSceneConfig {
 }
 
 export interface DecorativeObject {
-  type: 'sign' | 'chair' | 'fountain' | 'tree' | 'bench' | 'lamp' | 'waterfall' | 'statue' | 'custom';
+  type: 'sign' | 'chair' | 'fountain' | 'tree' | 'bench' | 'lamp' | 'waterfall' | 'statue' | 'custom' | 'garage';
   position: Position;
   width?: number;
   height?: number;
@@ -131,4 +134,27 @@ export interface DecorativeObject {
   splashRadius?: number; // How far droplets spread
   ambientVolume?: number; // Base volume level
   maxDistance?: number; // How far sound can be heard
+  // Garage-specific properties
+  capacity?: number; // Number of vehicles the garage can hold (determines inner room size)
+  sceneName?: string; // Indoor scene name for the garage
+  doorWidth?: number; // Width of the garage door
+  doorHeight?: number; // Height of the garage door
+}
+
+export type LightType = 'street' | 'garden' | 'compound' | 'stadium' | 'floodlight' | 'spotlight' | 'wall' | 'ceiling' | 'pathway' | 'decorative';
+
+export interface LightFixture {
+  type: LightType;
+  position: Position;
+  color?: string; // Light color (hex)
+  intensity?: number; // Light intensity (0-1)
+  radius?: number; // Light radius/coverage area
+  height?: number; // Pole height for street lights
+  rotation?: number; // Rotation in radians
+  flicker?: boolean; // Whether the light flickers
+  animated?: boolean; // Whether the light has animation
+  pulseSpeed?: number; // Speed of pulse animation (ms)
+  direction?: { x: number; y: number }; // Direction for spotlights
+  beamAngle?: number; // Beam angle for spotlights (degrees)
+  hasCollision?: boolean;
 }

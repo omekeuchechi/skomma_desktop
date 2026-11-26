@@ -12,11 +12,11 @@ export const plot_4Config: PlotConfig = {
   buildingRoofs: [
     {
       image: 'duplex_roof',
-      position: { x: 450, y: -10 },
-      width: 1800,
-      height: 1700,
+      position: { x: 950, y: -10 },
+      width: 900,
+      height: 800,
       hasDoor: true,
-      doorPosition: { x: 0, y: 850 },
+      doorPosition: { x: 0, y: 380 },
       doorImage: '',
       doorConfig: {
         width: 300,
@@ -36,18 +36,238 @@ export const plot_4Config: PlotConfig = {
   decorativeObjects: [
     {
       type: 'tree',
-      position: { x: 1000, y: -500 },
+      position: { x: 1300, y: -470 },
       radius: 45,
       rotation: 0,
       hasCollision: true
     },
     {
       type: 'tree',
-      position: { x: -100, y: -500 },
+      position: { x: 1219, y: -470 },
       radius: 45,
       rotation: 0,
       hasCollision: true
     },
+    {
+      type: 'tree',
+      position: { x: 1138, y: -470 },
+      radius: 45,
+      rotation: 0,
+      hasCollision: true
+    },
+    {
+      type: 'tree',
+      position: { x: 1057, y: -470 },
+      radius: 45,
+      rotation: 0,
+      hasCollision: true
+    },
+    {
+      type: 'tree',
+      position: { x: 976, y: -470 },
+      radius: 45,
+      rotation: 0,
+      hasCollision: true
+    },
+    {
+      type: 'tree',
+      position: { x: 895, y: -470 },
+      radius: 45,
+      rotation: 0,
+      hasCollision: true
+    },
+    {
+      type: 'tree',
+      position: { x: 814, y: -470 },
+      radius: 45,
+      rotation: 0,
+      hasCollision: true
+    },
+    {
+      type: 'tree',
+      position: { x: 733, y: -470 },
+      radius: 45,
+      rotation: 0,
+      hasCollision: true
+    },
+    {
+      type: 'tree',
+      position: { x: 652, y: -470 },
+      radius: 45,
+      rotation: 0,
+      hasCollision: true
+    },
+    {
+      type: 'tree',
+      position: { x: 571, y: -470 },
+      radius: 45,
+      rotation: 0,
+      hasCollision: true
+    },
+    {
+      type: 'garage',
+      position: { x: -950, y: 0 },
+      capacity: 20,
+      rotation: 0
+    }
+  ],
+  lightFixtures: [
+    // Street lights along the main path
+    {
+      type: 'street',
+      position: { x: -800, y: 500 },
+      color: '#ffeb3b',
+      intensity: 0.8,
+      radius: 150,
+      height: 80,
+      animated: true,
+      pulseSpeed: 2000
+    },
+    {
+      type: 'street',
+      position: { x: -400, y: 500 },
+      color: '#ffeb3b',
+      intensity: 0.8,
+      radius: 150,
+      height: 80,
+      animated: true,
+      pulseSpeed: 2000
+    },
+    {
+      type: 'street',
+      position: { x: 0, y: 500 },
+      color: '#ffeb3b',
+      intensity: 0.8,
+      radius: 150,
+      height: 80,
+      animated: true,
+      pulseSpeed: 2000
+    },
+    {
+      type: 'street',
+      position: { x: 400, y: 500 },
+      color: '#ffeb3b',
+      intensity: 0.8,
+      radius: 150,
+      height: 80,
+      animated: true,
+      pulseSpeed: 2000
+    },
+    {
+      type: 'street',
+      position: { x: 800, y: 500 },
+      color: '#ffeb3b',
+      intensity: 0.8,
+      radius: 150,
+      height: 80,
+      animated: true,
+      pulseSpeed: 2000
+    },
+    // Garden lights near the trees
+    {
+      type: 'garden',
+      position: { x: 700, y: -200 },
+      color: '#ff9800',
+      intensity: 0.6,
+      radius: 80,
+      height: 30,
+      animated: true,
+      pulseSpeed: 3000
+    },
+    {
+      type: 'garden',
+      position: { x: 900, y: -200 },
+      color: '#ff9800',
+      intensity: 0.6,
+      radius: 80,
+      height: 30,
+      animated: true,
+      pulseSpeed: 3000
+    },
+    {
+      type: 'garden',
+      position: { x: 1100, y: -200 },
+      color: '#ff9800',
+      intensity: 0.6,
+      radius: 80,
+      height: 30,
+      animated: true,
+      pulseSpeed: 3000
+    },
+    // Compound light for the residence
+    {
+      type: 'compound',
+      position: { x: 950, y: 200 },
+      color: '#ffffff',
+      intensity: 0.9,
+      radius: 200,
+      height: 70,
+      animated: true,
+      pulseSpeed: 2500
+    },
+    // Pathway lights leading to residence
+    {
+      type: 'pathway',
+      position: { x: 600, y: 300 },
+      color: '#fff176',
+      intensity: 0.5,
+      radius: 50,
+      height: 20
+    },
+    {
+      type: 'pathway',
+      position: { x: 700, y: 300 },
+      color: '#fff176',
+      intensity: 0.5,
+      radius: 50,
+      height: 20
+    },
+    {
+      type: 'pathway',
+      position: { x: 800, y: 300 },
+      color: '#fff176',
+      intensity: 0.5,
+      radius: 50,
+      height: 20
+    },
+    {
+      type: 'pathway',
+      position: { x: 900, y: 300 },
+      color: '#fff176',
+      intensity: 0.5,
+      radius: 50,
+      height: 20
+    },
+    // Decorative lights near entrance
+    {
+      type: 'decorative',
+      position: { x: 500, y: 400 },
+      color: '#ffcc80',
+      intensity: 0.7,
+      radius: 60,
+      animated: true,
+      pulseSpeed: 2000
+    },
+    {
+      type: 'decorative',
+      position: { x: 1400, y: 400 },
+      color: '#ffcc80',
+      intensity: 0.7,
+      radius: 60,
+      animated: true,
+      pulseSpeed: 2000
+    },
+    // Floodlight for garage area
+    {
+      type: 'floodlight',
+      position: { x: -950, y: 400 },
+      color: '#ffffff',
+      intensity: 0.85,
+      radius: 180,
+      direction: { x: 0, y: -1 },
+      animated: true,
+      pulseSpeed: 3000
+    }
   ]
 };
 

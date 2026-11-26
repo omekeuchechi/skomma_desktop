@@ -9,6 +9,7 @@ import PassportWithMode from '@components/PassportWithMode';
 import MiniMap from '@components/MiniMap';
 import { shopAssignmentService } from '@/shop/services/shopAssignment';
 import { ROUTES } from '@constants/index';
+import { createSun, createDayNightCycle } from '@world_one/environment/sun';
 
 const PASSPORT_SIZE = 100;
 
@@ -183,7 +184,22 @@ export default function World2D() {
             graphics.strokePath();
           }
 
+          // --- Sun (light source for the world) ---
+          const sun = createSun(this, {
+            position: { x: 0, y: -50000 },
+            radius: 300,
+            color: 0xffeb3b,
+            glowColor: 0xffc107,
+            rayCount: 16,
+            rayLength: 80,
+            pulseSpeed: 3000,
+            rotationSpeed: 4000
+          });
+          sun.setDepth(2);
 
+          // --- Day/Night Cycle (based on system time) ---
+          const worldBounds = { minX: MIN_X, maxX: MAX_X, minY: MIN_Y, maxY: MAX_Y };
+          createDayNightCycle(this, worldBounds);
 
           // --- Passport (player container) ---
           const passport = this.add.container(
