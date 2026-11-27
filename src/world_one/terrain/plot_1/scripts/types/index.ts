@@ -66,7 +66,6 @@ export interface PlotConfig {
   objCollision: boolean[];
   objSounds: SoundConfig[];
   decorativeObjects?: DecorativeObject[];
-  lightFixtures?: LightFixture[]; // Lighting fixtures for the plot
 }
 
 export interface Door {
@@ -139,22 +138,4 @@ export interface DecorativeObject {
   sceneName?: string; // Indoor scene name for the garage
   doorWidth?: number; // Width of the garage door
   doorHeight?: number; // Height of the garage door
-}
-
-export type LightType = 'street' | 'garden' | 'compound' | 'stadium' | 'floodlight' | 'spotlight' | 'wall' | 'ceiling' | 'pathway' | 'decorative';
-
-export interface LightFixture {
-  type: LightType;
-  position: Position;
-  color?: string; // Light color (hex)
-  intensity?: number; // Light intensity (0-1)
-  radius?: number; // Light radius/coverage area
-  height?: number; // Pole height for street lights
-  rotation?: number; // Rotation in radians
-  flicker?: boolean; // Whether the light flickers
-  animated?: boolean; // Whether the light has animation
-  pulseSpeed?: number; // Speed of pulse animation (ms)
-  direction?: { x: number; y: number }; // Direction for spotlights
-  beamAngle?: number; // Beam angle for spotlights (degrees)
-  hasCollision?: boolean;
 }
