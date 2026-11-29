@@ -44,6 +44,7 @@ export class PlotManager {
   private buildingRoofs: (Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle)[] = [];
   private decorativeObjects: Phaser.GameObjects.GameObject[] = [];
   private fountainObjects: Phaser.GameObjects.GameObject[] = [];
+  private buildingCursors: Array<{ x: number; y: number; offsetX: number; offsetY: number; name: string }> = [];
   private activeDoor: Phaser.GameObjects.Container | null = null;
   private wasRoofCollision = false;
   private passport: Phaser.GameObjects.Container;
@@ -132,6 +133,9 @@ export class PlotManager {
 
       this.plots.push(plot);
     });
+
+    // Broadcast building cursor positions to React
+    this.broadcastBuildingCursors();
   }
 
   /**
@@ -140,6 +144,20 @@ export class PlotManager {
   private collectBuildingRoofs(plot: Phaser.GameObjects.Container): void {
     plot.list.forEach((child: Phaser.GameObjects.GameObject) => {
       if (child instanceof Phaser.GameObjects.Container) {
+        // Collect cursor data from building container first
+        const cursorOffsetX = child.getData('cursorOffsetX');
+        const cursorOffsetY = child.getData('cursorOffsetY');
+        const buildingName = child.getData('buildingName');
+        if (cursorOffsetX !== undefined || cursorOffsetY !== undefined) {
+          this.buildingCursors.push({
+            x: child.x + (cursorOffsetX || 0),
+            y: child.y + (cursorOffsetY || 0),
+            offsetX: cursorOffsetX || 0,
+            offsetY: cursorOffsetY || 0,
+            name: buildingName || ''
+          });
+        }
+
         child.list.forEach((roofChild: Phaser.GameObjects.GameObject) => {
           // Collect building roofs and invisible collision rectangles
           if (
@@ -368,6 +386,22 @@ export class PlotManager {
       width: config.width,
       height: config.height,
     }));
+  }
+
+  /**
+   * Broadcast building cursor positions to React for DOM rendering
+   */
+  private broadcastBuildingCursors(): void {
+    const buildingNames = this.buildingCursors.map(cursor => ({
+      x: cursor.x,
+      y: cursor.y,
+      name: cursor.name
+    }));
+    window.dispatchEvent(
+      new CustomEvent('buildingNamesUpdate', {
+        detail: buildingNames,
+      })
+    );
   }
 
   /**

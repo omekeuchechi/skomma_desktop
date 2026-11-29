@@ -43,6 +43,8 @@ export interface BuildingRoof {
   building_name?: string; // Display name for the building
   cursorOffsetX?: number; // X offset for cursor pointer
   cursorOffsetY?: number; // Y offset for cursor pointer
+  cursorRotation?: number; // Rotation for cursor and building name in radians
+  rotation?: number; // Rotation in radians
 }
 
 export interface SoundConfig {
@@ -123,6 +125,8 @@ export interface DecorativeObject {
   text?: string; // For signs
   font?: string;
   fontSize?: number;
+  textColor?: string; // Text color for signs
+  textMaxWidth?: number; // Max width for text wrapping
   // Fountain-specific properties
   waterHeight?: number; // How high the jets shoot
   flowRate?: number; // Amount of water (affects particle density)

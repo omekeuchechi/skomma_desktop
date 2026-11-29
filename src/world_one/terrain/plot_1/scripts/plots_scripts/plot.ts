@@ -283,7 +283,7 @@ function createBuilding(
   building: BuildingRoof,
   hasCollision: boolean
 ): Phaser.GameObjects.Container | null {
-  const { image, position, width, height, hasDoor, doorPosition, doorImage, sceneName, building_name, cursorOffsetX, cursorOffsetY } = building;
+  const { image, position, width, height, hasDoor, doorPosition, doorImage, sceneName, building_name, cursorOffsetX, cursorOffsetY, cursorRotation, rotation } = building;
 
   const buildingContainer = scene.add.container(position.x, position.y);
 
@@ -310,7 +310,7 @@ function createBuilding(
   roof.setOrigin(0.5, 0.5);
   roof.displayWidth = width;
   roof.displayHeight = height;
-  roof.setDepth(10);
+  roof.setDepth(2000); // Above everything else including passport
   buildingContainer.add(roof);
 
   // Add shader effect (subtle gradient overlay)
@@ -327,7 +327,7 @@ function createBuilding(
     shaderGraphics.fillRect(-width / 2, stepY, width, stepHeight + 1);
   }
 
-  shaderGraphics.setDepth(11);
+  shaderGraphics.setDepth(2001);
   buildingContainer.add(shaderGraphics);
 
   // Add highlight/shine effect (simulating light reflection)
@@ -339,15 +339,20 @@ function createBuilding(
     width / 3,
     height / 4
   );
-  shineGraphics.setDepth(12);
+  shineGraphics.setDepth(2002);
   buildingContainer.add(shineGraphics);
 
   // Add ambient glow for depth
   const glowGraphics = scene.add.graphics();
   glowGraphics.lineStyle(3, 0xffffff, 0.05);
   glowGraphics.strokeRect(-width / 2 - 2, -height / 2 - 2, width + 4, height + 4);
-  glowGraphics.setDepth(13);
+  glowGraphics.setDepth(2003);
   buildingContainer.add(glowGraphics);
+
+  // Create separate container for cursor and building name to allow independent rotation
+  const cursorContainer = scene.add.container(cursorOffsetX || 0, cursorOffsetY || 0);
+  cursorContainer.setDepth(2004);
+  buildingContainer.add(cursorContainer);
 
   // Add blue cursor-like pointer on top of building
   const cursorGraphics = scene.add.graphics();
@@ -359,12 +364,15 @@ function createBuilding(
   cursorGraphics.lineTo(8, -height / 2 + 20);
   cursorGraphics.closePath();
   cursorGraphics.fillPath();
-  cursorGraphics.setDepth(100);
-  cursorGraphics.setPosition(cursorOffsetX || 0, cursorOffsetY || 0);
-  buildingContainer.add(cursorGraphics);
+  cursorContainer.add(cursorGraphics);
+
+  // Store cursor data and building name for DOM rendering
+  buildingContainer.setData('cursorOffsetX', cursorOffsetX || 0);
+  buildingContainer.setData('cursorOffsetY', cursorOffsetY || 0);
+  buildingContainer.setData('buildingName', building_name);
 
   // Add cursor animation (subtle bounce)
-  const baseY = cursorOffsetY || 0;
+  const baseY = 0;
   scene.tweens.add({
     targets: cursorGraphics,
     y: { from: baseY, to: baseY + 5 },
@@ -385,7 +393,12 @@ function createBuilding(
     });
     nameText.setOrigin(0.5, 0.5);
     nameText.setDepth(101);
-    buildingContainer.add(nameText);
+    cursorContainer.add(nameText);
+  }
+
+  // Apply cursor rotation if specified
+  if (cursorRotation) {
+    cursorContainer.setRotation(cursorRotation);
   }
 
   // Add door if specified
@@ -407,6 +420,11 @@ function createBuilding(
     buildingContainer.setData('hasCollision', true);
   }
 
+  // Apply rotation if specified
+  if (rotation) {
+    buildingContainer.setRotation(rotation);
+  }
+
   return buildingContainer;
 }
 
@@ -417,7 +435,7 @@ function createDecorativeObject(
   scene: Phaser.Scene,
   obj: DecorativeObject
 ): Phaser.GameObjects.GameObject | null {
-  const { type, position, width, height, radius, size, color, texture, rotation, hasCollision, text, font, fontSize } = obj;
+  const { type, position, width, height, radius, size, color, texture, rotation, hasCollision, text, font, fontSize, textColor, textMaxWidth } = obj;
   const colorValue = color ? parseInt(color.replace('#', '0x'), 16) : 0xffffff;
   const scale = size || 1;
 
@@ -467,8 +485,9 @@ function createDecorativeObject(
           const textObj = scene.add.text(0, 0, text, {
             fontSize: `${fontSize || 16}px`,
             fontFamily: font || 'Arial',
-            color: '#000000',
-            align: 'center'
+            color: textColor || '#000000',
+            align: 'center',
+            wordWrap: { width: textMaxWidth || signWidth - 20 }
           });
           textObj.setOrigin(0.5, 0.5);
           signContainer.add(textObj);

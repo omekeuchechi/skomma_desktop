@@ -77,7 +77,7 @@ export class RoadVFX {
     const ctx = canvas.getContext('2d')!;
 
     // Draw animated lane marking pattern
-    ctx.fillStyle = '#3a3a3a';
+    ctx.fillStyle = '#555555';
     ctx.fillRect(0, 0, width, height);
 
     // Draw dashed yellow line

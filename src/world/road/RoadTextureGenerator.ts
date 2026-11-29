@@ -279,67 +279,6 @@ export class RoadTextureGenerator {
   }
 
   /**
-   * Draw asphalt base color
-   */
-  private drawAsphalt(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number): void {
-    ctx.fillStyle = '#3a3a3a';
-    ctx.fillRect(x, y, width, height);
-  }
-
-  /**
-   * Draw a dashed line
-   */
-  private drawDashedLine(
-    ctx: CanvasRenderingContext2D,
-    x1: number,
-    y1: number,
-    x2: number,
-    y2: number,
-    lineWidth: number,
-    color: string,
-    dashLength: number,
-    gapLength: number
-  ): void {
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = lineWidth;
-    ctx.setLineDash([dashLength, gapLength]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-
-  /**
-   * Draw road edge (white solid line)
-   */
-  private drawRoadEdge(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number): void {
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 5;
-    ctx.stroke();
-  }
-
-  /**
-   * Add asphalt texture details (noise/grain)
-   */
-  private addAsphaltTexture(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number): void {
-    const imageData = ctx.getImageData(x, y, width, height);
-    const data = imageData.data;
-
-    for (let i = 0; i < data.length; i += 4) {
-      const noise = (Math.random() - 0.5) * 20;
-      data[i] = Math.max(0, Math.min(255, data[i] + noise));
-      data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + noise));
-      data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + noise));
-    }
-
-    ctx.putImageData(imageData, x, y);
-  }
-
-  /**
    * Generate all road textures at once
    */
   generateAllRoadTextures(): void {

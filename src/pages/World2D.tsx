@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Phaser from 'phaser';
 import { useNavigate } from 'react-router-dom';
 import { useWorldPositionStore } from '@stores/worldPositionStore';
@@ -9,7 +10,6 @@ import PassportWithMode from '@components/PassportWithMode';
 import MiniMap from '@components/MiniMap';
 import { shopAssignmentService } from '@/shop/services/shopAssignment';
 import { ROUTES } from '@constants/index';
-import { createSun } from '@world_one/environment/sun';
 
 const PASSPORT_SIZE = 100;
 
@@ -30,6 +30,7 @@ export default function World2D() {
   const [cameraPosition, setCameraPosition] = useState({ x: 0, y: 0 });
   const [plotPositions, setPlotPositions] = useState<Array<{ x: number; y: number; width: number; height: number }>>([]);
   const [roadPositions, setRoadPositions] = useState<Array<{ x: number; y: number; width: number; height: number }>>([]);
+  const [buildingNames, setBuildingNames] = useState<Array<{ x: number; y: number; name: string }>>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeOverlay, setActiveOverlay] = useState<string | null>(null);
@@ -110,13 +111,20 @@ export default function World2D() {
       setRoadPositions(detail);
     };
 
+    const handleBuildingNamesUpdate = (event: Event) => {
+      const { detail } = event as CustomEvent<Array<{ x: number; y: number; name: string }>>;
+      setBuildingNames(detail);
+    };
+
     window.addEventListener('passportPositionUpdate', handlePositionUpdate);
     window.addEventListener('plotPositionsUpdate', handlePlotPositionsUpdate);
     window.addEventListener('roadPositionsUpdate', handleRoadPositionsUpdate);
+    window.addEventListener('buildingNamesUpdate', handleBuildingNamesUpdate);
     return () => {
       window.removeEventListener('passportPositionUpdate', handlePositionUpdate);
       window.removeEventListener('plotPositionsUpdate', handlePlotPositionsUpdate);
       window.removeEventListener('roadPositionsUpdate', handleRoadPositionsUpdate);
+      window.removeEventListener('buildingNamesUpdate', handleBuildingNamesUpdate);
     };
   }, []);
 
@@ -184,19 +192,6 @@ export default function World2D() {
             graphics.strokePath();
           }
 
-          // --- Sun (light source for the world) ---
-          const sun = createSun(this, {
-            position: { x: 0, y: -50000 },
-            radius: 300,
-            color: 0xffeb3b,
-            glowColor: 0xffc107,
-            rayCount: 16,
-            rayLength: 80,
-            pulseSpeed: 3000,
-            rotationSpeed: 4000
-          });
-          sun.setDepth(2);
-
           // --- Passport (player container) ---
           const passport = this.add.container(
             initialPositionRef.current.x,
@@ -261,7 +256,7 @@ export default function World2D() {
           const roadGroundSize = 199800; // 200000 total bounds - 10000 padding (5000 each side)
 
           // Single solid rectangle covering the world - fully opaque
-          const solidRoad = this.add.rectangle(roadGroundX, roadGroundY, roadGroundSize, roadGroundSize, 0x1a1a1a);
+          const solidRoad = this.add.rectangle(roadGroundX, roadGroundY, roadGroundSize, roadGroundSize, 0x333333);
           solidRoad.setOrigin(0.5, 0.5);
           roadContainer.add(solidRoad);
 
@@ -420,6 +415,26 @@ export default function World2D() {
           displayName={user?.displayName || user?.username}
         />
       </div>
+
+      {/* Building Names - rendered as DOM elements above passport using Portal */}
+      {createPortal(
+        <>
+          {buildingNames.map((building, index) => (
+            <div
+              key={index}
+              className="fixed z-[99999] pointer-events-none bg-blue-600 text-white px-2 py-1 rounded text-xs font-bold"
+              style={{
+                left: `${building.x - cameraPosition.x}px`,
+                top: `${building.y - cameraPosition.y}px`,
+                transform: 'translate(-50%, -50%)',
+              }}
+            >
+              {building.name}
+            </div>
+          ))}
+        </>,
+        document.body
+      )}
 
       {/* Menu Button */}
       <button

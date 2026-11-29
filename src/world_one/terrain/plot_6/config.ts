@@ -4,9 +4,9 @@ import { PlotConfig } from '../plot_1/scripts/types/index';
  * Plot 6 configuration
  */
 export const plot_6Config: PlotConfig = {
-  position: { x: -92000, y: -95000 },
-  width: 1000,
-  height: 800,
+  position: { x: -95300, y: -92000 },
+  width: 1300,
+  height: 1110,
   shapes: [],
   shapesPositions: [],
   buildingRoofs: [
