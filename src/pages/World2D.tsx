@@ -360,6 +360,9 @@ export default function World2D() {
             // --- Fountain proximity sound ---
             plotManager.updateFountainSound(passport.x, passport.y);
 
+            // --- Smoke proximity sound ---
+            plotManager.updateSmokeSound(passport.x, passport.y);
+
             // --- Target line ---
             if (targetX !== null && targetY !== null) {
               targetLine.clear();

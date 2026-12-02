@@ -29,7 +29,7 @@ export interface DoorConfig {
 }
 
 export interface BuildingRoof {
-  image: string;
+  image?: string;
   position: Position;
   width: number;
   height: number;
@@ -45,6 +45,9 @@ export interface BuildingRoof {
   cursorOffsetY?: number; // Y offset for cursor pointer
   cursorRotation?: number; // Rotation for cursor and building name in radians
   rotation?: number; // Rotation in radians
+  roofType?: 'duplex' | 'small' | 'shop' | 'office' | 'custom' | 'bungalow' | 'detached' | 'semi-detached' | 'terraced' | 'apartment' | 'maisonette' | 'penthouse' | 'mansion' | 'shopping-center' | 'hotel' | 'school' | 'hospital' | 'church' | 'mosque' | 'stadium' | 'factory' | 'warehouse' | 'refinery' | 'power-station' | 'tower' | 'skyscraper' | 'cyber-police'; // Roof style for procedural generation
+  roofColor?: string; // Color for procedural roof
+  vfx?: 'smoke' | 'steam' | 'sparks' | 'data-stream' | 'none'; // Visual effects for building
 }
 
 export interface SoundConfig {
@@ -59,7 +62,7 @@ export interface PlotConfig {
   position: Position;
   width: number;
   height: number;
-  groundShape?: 'rectangle' | 'circle' | 'triangle' | 'ellipse' | 'star' | 'diamond' | 'hexagon';
+  groundShape?: 'rectangle' | 'circle' | 'triangle' | 'ellipse' | 'star' | 'diamond' | 'hexagon' | 'custom';
   groundRadius?: number;
   groundColor?: string;
   shapes: Shape[];

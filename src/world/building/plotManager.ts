@@ -44,6 +44,7 @@ export class PlotManager {
   private buildingRoofs: (Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle)[] = [];
   private decorativeObjects: Phaser.GameObjects.GameObject[] = [];
   private fountainObjects: Phaser.GameObjects.GameObject[] = [];
+  private smokeObjects: Phaser.GameObjects.GameObject[] = [];
   private buildingCursors: Array<{ x: number; y: number; offsetX: number; offsetY: number; name: string }> = [];
   private activeDoor: Phaser.GameObjects.Container | null = null;
   private wasRoofCollision = false;
@@ -53,6 +54,7 @@ export class PlotManager {
   private lastCollisionTime: number = 0;
   private collisionCooldown: number = 500; // 500ms cooldown between collision sounds
   private isSoundPlaying: boolean = false; // Track if sound is currently playing
+  private isSmokeSoundPlaying: boolean = false; // Track if smoke sound is currently playing
 
   constructor(
     scene: Phaser.Scene,
@@ -88,6 +90,8 @@ export class PlotManager {
     // Load additional sounds
     scene.load.audio('wood_hit', '/world_one/sounds/wood-hit.mp3');
     scene.load.audio('waterfall', '/world_one/sounds/waterfall.mp3');
+    scene.load.audio('fire_smoke', '/world_one/sounds/fire_smoke.mp3');
+    scene.load.audio('fire_smoke', '/world_one/sounds/fire_smoke.mp3');
   }
 
   /**
@@ -178,6 +182,12 @@ export class PlotManager {
             }
           }
         });
+
+        // Collect smoke config from building container
+        const smokeConfig = child.getData('smokeConfig');
+        if (smokeConfig) {
+          this.smokeObjects.push(child);
+        }
       }
     });
   }
@@ -320,6 +330,79 @@ export class PlotManager {
         }
         // Still mark as playing but muted
         // this.isSoundPlaying = true; // Keep this true so it can be unmuted
+      }
+    }
+  }
+
+  /**
+   * Play smoke sound based on proximity to smoke-emitting buildings
+   */
+  public updateSmokeSound(passportX: number, passportY: number): void {
+    if (this.smokeObjects.length === 0) {
+      return;
+    }
+
+    let closestDistance = Infinity;
+    let smokeConfig: any = null;
+
+    // Find closest smoke-emitting building
+    for (const smokeObj of this.smokeObjects) {
+      try {
+        const smokeBounds = (smokeObj as any).getBounds();
+        const smokeCenterX = smokeBounds.x + smokeBounds.width / 2;
+        const smokeCenterY = smokeBounds.y + smokeBounds.height / 2;
+
+        const distance = Math.sqrt(
+          Math.pow(passportX - smokeCenterX, 2) +
+          Math.pow(passportY - smokeCenterY, 2)
+        );
+
+        if (distance < closestDistance) {
+          closestDistance = distance;
+          smokeConfig = (smokeObj as any).getData('smokeConfig');
+        }
+      } catch (e) {
+        continue;
+      }
+    }
+
+    // Use smoke-specific config or defaults
+    const maxDistance = smokeConfig?.maxDistance || 1000;
+    const baseVolume = smokeConfig?.ambientVolume || 0.4;
+    const soundFile = smokeConfig?.soundFile || 'fire_smoke';
+
+    // Play or adjust smoke sound based on distance
+    if (closestDistance < maxDistance) {
+      const normalizedDistance = closestDistance / maxDistance;
+      const volume = baseVolume * Math.pow(1 - normalizedDistance, 2);
+
+      if (!this.isSmokeSoundPlaying) {
+        try {
+          this.scene.sound.play(soundFile, { volume, loop: true });
+          this.isSmokeSoundPlaying = true;
+        } catch (e) {
+          this.isSmokeSoundPlaying = false;
+        }
+      } else {
+        try {
+          const sound = this.scene.sound.get(soundFile);
+          if (sound) {
+            (sound as any).setVolume(volume);
+          }
+        } catch (e) {
+          // Ignore errors
+        }
+      }
+    } else {
+      if (this.isSmokeSoundPlaying) {
+        try {
+          const sound = this.scene.sound.get(soundFile);
+          if (sound) {
+            (sound as any).setVolume(0);
+          }
+        } catch (e) {
+          this.isSmokeSoundPlaying = false;
+        }
       }
     }
   }

@@ -4,7 +4,7 @@ import { PlotConfig } from '../plot_1/scripts/types/index';
  * Plot 10 configuration
  */
 export const plot_10Config: PlotConfig = {
-  position: { x: -96000, y: -91000 },
+  position: { x: -96000, y: -90000 },
   width: 1100,
   height: 1200,
   shapes: [],

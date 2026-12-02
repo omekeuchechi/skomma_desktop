@@ -99,6 +99,15 @@ export function createPlot(
         hexGraphics.fillPath();
         plotContainer.add(hexGraphics);
         break;
+
+      case 'custom':
+        // Custom ground shape - render a rectangle with rounded corners using groundRadius
+        const cornerRadius = groundRadius || 20;
+        const customGraphics = scene.add.graphics();
+        customGraphics.fillStyle(color, 1);
+        customGraphics.fillRoundedRect(-width / 2, -height / 2, width, height, cornerRadius);
+        plotContainer.add(customGraphics);
+        break;
     }
   } else {
     // Default rectangular ground (gray #707070)
@@ -276,6 +285,605 @@ function createShape(
 }
 
 /**
+ * Adds visual effects to buildings
+ */
+function addBuildingVFX(
+  scene: Phaser.Scene,
+  container: Phaser.GameObjects.Container,
+  vfxType: string,
+  width: number,
+  height: number
+): void {
+  switch (vfxType) {
+    case 'smoke':
+      // Rising smoke particles from roof (positioned at right side)
+      const smokeEmitter = scene.add.particles(width / 3, -height / 2, null, {
+        speed: { min: 10, max: 30 },
+        angle: { min: 240, max: 300 },
+        scale: { start: 0.5, end: 1.5 },
+        alpha: { start: 0.6, end: 0 },
+        lifespan: 2000,
+        frequency: 300,
+        tint: 0x606060, // Gray color
+        blendMode: Phaser.BlendModes.NORMAL,
+        emitting: true
+      });
+      smokeEmitter.setDepth(2005);
+      container.add(smokeEmitter);
+      // Store smoke config for sound system
+      container.setData('smokeConfig', {
+        soundFile: 'fire_smoke.mp3',
+        ambientVolume: 0.4,
+        maxDistance: 1000
+      });
+      break;
+
+    case 'steam':
+      // Steam from HVAC or industrial equipment
+      const steamEmitter = scene.add.particles(0, -height / 2, null, {
+        speed: { min: 5, max: 15 },
+        angle: { min: 250, max: 290 },
+        scale: { start: 0.3, end: 0.8 },
+        alpha: { start: 0.4, end: 0 },
+        lifespan: 1500,
+        frequency: 200,
+        blendMode: Phaser.BlendModes.ADD,
+        emitting: true
+      });
+      steamEmitter.setDepth(2005);
+      container.add(steamEmitter);
+      break;
+
+    case 'sparks':
+      // Electrical sparks or industrial sparks
+      const sparksEmitter = scene.add.particles(0, -height / 2, null, {
+        speed: { min: 20, max: 50 },
+        angle: { min: 0, max: 360 },
+        scale: { start: 0.2, end: 0 },
+        alpha: { start: 1, end: 0 },
+        lifespan: 500,
+        frequency: 500,
+        tint: 0xFFFF00,
+        blendMode: Phaser.BlendModes.ADD,
+        emitting: true
+      });
+      sparksEmitter.setDepth(2005);
+      container.add(sparksEmitter);
+      break;
+
+    case 'data-stream':
+      // Digital data streams for cyber police or tech buildings
+      const dataStreamEmitter = scene.add.particles(-width / 2, -height / 2, null, {
+        speed: { min: 30, max: 60 },
+        angle: { min: 0, max: 45 },
+        scale: { start: 0.3, end: 0.1 },
+        alpha: { start: 0.8, end: 0 },
+        lifespan: 1000,
+        frequency: 100,
+        tint: 0x00BCD4,
+        blendMode: Phaser.BlendModes.ADD,
+        emitting: true
+      });
+      dataStreamEmitter.setDepth(2005);
+      container.add(dataStreamEmitter);
+      break;
+  }
+}
+
+/**
+ * Creates a procedural roof based on type
+ */
+function createProceduralRoof(
+  scene: Phaser.Scene,
+  roofType: string,
+  width: number,
+  height: number,
+  roofColor?: string
+): Phaser.GameObjects.Graphics | null {
+  const roofGraphics = scene.add.graphics();
+  const color = roofColor ? parseInt(roofColor.replace('#', '0x'), 16) : 0x8B4513; // Default brown
+
+  switch (roofType) {
+    case 'duplex':
+      // Duplex roof - two separate building sections from top-down view
+      roofGraphics.fillStyle(color, 1);
+      // Left section
+      roofGraphics.fillRect(-width / 2, -height / 2, width / 2 - 5, height);
+      // Right section
+      roofGraphics.fillRect(5, -height / 2, width / 2 - 5, height);
+      // Add dividing line
+      roofGraphics.lineStyle(3, 0x000000, 0.5);
+      roofGraphics.beginPath();
+      roofGraphics.moveTo(-2, -height / 2);
+      roofGraphics.lineTo(-2, height / 2);
+      roofGraphics.strokePath();
+      // Add roof texture
+      roofGraphics.lineStyle(1, 0x000000, 0.2);
+      for (let x = -width / 2; x < width / 2; x += 30) {
+        roofGraphics.beginPath();
+        roofGraphics.moveTo(x, -height / 2);
+        roofGraphics.lineTo(x, height / 2);
+        roofGraphics.strokePath();
+      }
+      break;
+
+    case 'small':
+      // Small building/shop roof - simple rectangle with border
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add border
+      roofGraphics.lineStyle(4, 0x3E2723, 1);
+      roofGraphics.strokeRect(-width / 2, -height / 2, width, height);
+      // Add door indicator at bottom
+      roofGraphics.fillStyle(0x3E2723, 1);
+      roofGraphics.fillRect(-15, height / 2 - 40, 30, 40);
+      break;
+
+    case 'shop':
+      // Shop roof - storefront with awning from top-down
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add awning at front (bottom)
+      roofGraphics.fillStyle(0xD32F2F, 1);
+      roofGraphics.fillRect(-width / 2, height / 2 - 25, width, 25);
+      // Add awning stripes
+      roofGraphics.fillStyle(0xFFFFFF, 0.5);
+      for (let x = -width / 2; x < width / 2; x += 30) {
+        roofGraphics.fillRect(x, height / 2 - 25, 15, 25);
+      }
+      // Add shop entrance
+      roofGraphics.fillStyle(0x4E342E, 1);
+      roofGraphics.fillRect(-25, height / 2 - 50, 50, 50);
+      // Add display windows
+      roofGraphics.fillStyle(0x81D4FA, 0.6);
+      roofGraphics.fillRect(-width / 2 + 10, height / 2 - 45, 40, 35);
+      roofGraphics.fillRect(width / 2 - 50, height / 2 - 45, 40, 35);
+      // Add AC unit on roof
+      roofGraphics.fillStyle(0x78909C, 1);
+      roofGraphics.fillRect(-width / 2 + 15, -height / 2 + 15, 30, 20);
+      break;
+
+    case 'office':
+      // Office roof - flat modern roof with grid pattern
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add window grid (more detailed) - dynamic tile size
+      const officeTileSize = Math.min(width, height) / 8;
+      roofGraphics.lineStyle(1, 0x000000, 0.2);
+      for (let x = -width / 2 + officeTileSize / 2; x < width / 2 - officeTileSize / 2; x += officeTileSize) {
+        for (let y = -height / 2 + officeTileSize / 2; y < height / 2 - officeTileSize / 2; y += officeTileSize) {
+          roofGraphics.strokeRect(x, y, officeTileSize - 2, officeTileSize - 2);
+        }
+      }
+      // Add HVAC units on roof (scaled to building size)
+      const hvacSize = width / 8;
+      roofGraphics.fillStyle(0x78909C, 1);
+      roofGraphics.fillRect(-width / 2 + hvacSize, -height / 2 + hvacSize / 2, hvacSize * 1.5, hvacSize);
+      roofGraphics.fillRect(width / 2 - hvacSize * 2.5, -height / 2 + hvacSize / 2, hvacSize * 1.5, hvacSize);
+      // Add antenna/mast (scaled)
+      roofGraphics.fillStyle(0x424242, 1);
+      roofGraphics.fillRect(width / 2 - hvacSize / 3, -height / 2 - hvacSize, hvacSize / 5, hvacSize);
+      // Add internet dish (scaled)
+      roofGraphics.fillStyle(0x90A4AE, 1);
+      roofGraphics.beginPath();
+      roofGraphics.arc(width / 2 - hvacSize / 4, -height / 2 + hvacSize / 4, hvacSize / 3, 0, Math.PI * 2);
+      roofGraphics.fillPath();
+      break;
+
+    case 'bungalow':
+      // Bungalow - single-story home with L-shaped or rectangular layout
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add border
+      roofGraphics.lineStyle(3, 0x5D4037, 1);
+      roofGraphics.strokeRect(-width / 2, -height / 2, width, height);
+      // Add rooms indication (more detailed, scaled)
+      const bungalowRoomPadding = width / 15;
+      roofGraphics.lineStyle(1, 0x000000, 0.3);
+      roofGraphics.strokeRect(-width / 2 + bungalowRoomPadding, -height / 2 + bungalowRoomPadding, width / 2 - bungalowRoomPadding * 2, height / 2 - bungalowRoomPadding * 2);
+      roofGraphics.strokeRect(bungalowRoomPadding, -height / 2 + bungalowRoomPadding, width / 2 - bungalowRoomPadding * 2.5, height / 2 - bungalowRoomPadding * 2);
+      // Add entrance (scaled)
+      const bungalowEntranceSize = width / 12;
+      roofGraphics.fillStyle(0x5D4037, 1);
+      roofGraphics.fillRect(-bungalowEntranceSize, height / 2 - bungalowEntranceSize * 2, bungalowEntranceSize * 2, bungalowEntranceSize * 2);
+      // Add chimney (scaled)
+      const chimneySize = width / 15;
+      roofGraphics.fillStyle(0x424242, 1);
+      roofGraphics.fillRect(width / 2 - chimneySize * 2, -height / 2 - chimneySize, chimneySize, chimneySize * 1.5);
+      // Add garden (scaled)
+      const gardenSize = width / 8;
+      roofGraphics.fillStyle(0x4CAF50, 0.4);
+      roofGraphics.fillRect(-width / 2 + gardenSize / 2, height / 2 - gardenSize * 1.5, gardenSize, gardenSize);
+      break;
+
+    case 'detached':
+      // Detached house - standalone with compound space
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add compound border
+      roofGraphics.lineStyle(4, 0x4CAF50, 1);
+      roofGraphics.strokeRect(-width / 2 - 20, -height / 2 - 20, width + 40, height + 40);
+      // Add border
+      roofGraphics.lineStyle(3, 0x5D4037, 1);
+      roofGraphics.strokeRect(-width / 2, -height / 2, width, height);
+      break;
+
+    case 'semi-detached':
+      // Semi-detached - two homes with shared wall
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add shared wall divider
+      roofGraphics.lineStyle(4, 0x000000, 1);
+      roofGraphics.beginPath();
+      roofGraphics.moveTo(0, -height / 2);
+      roofGraphics.lineTo(0, height / 2);
+      roofGraphics.strokePath();
+      // Add border
+      roofGraphics.lineStyle(3, 0x5D4037, 1);
+      roofGraphics.strokeRect(-width / 2, -height / 2, width, height);
+      break;
+
+    case 'terraced':
+      // Terraced house - multiple connected units
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add dividers for multiple units
+      roofGraphics.lineStyle(3, 0x000000, 1);
+      for (let x = -width / 2 + width / 3; x < width / 2; x += width / 3) {
+        roofGraphics.beginPath();
+        roofGraphics.moveTo(x, -height / 2);
+        roofGraphics.lineTo(x, height / 2);
+        roofGraphics.strokePath();
+      }
+      // Add border
+      roofGraphics.lineStyle(3, 0x5D4037, 1);
+      roofGraphics.strokeRect(-width / 2, -height / 2, width, height);
+      break;
+
+    case 'apartment':
+      // Apartment - stacked units with multiple floors
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add floor dividers (dynamic)
+      const apartmentFloors = 4;
+      const apartmentFloorHeight = height / apartmentFloors;
+      roofGraphics.lineStyle(2, 0x000000, 0.5);
+      for (let y = -height / 2 + apartmentFloorHeight; y < height / 2; y += apartmentFloorHeight) {
+        roofGraphics.beginPath();
+        roofGraphics.moveTo(-width / 2, y);
+        roofGraphics.lineTo(width / 2, y);
+        roofGraphics.strokePath();
+      }
+      // Add unit dividers (dynamic)
+      const apartmentUnits = 4;
+      const apartmentUnitWidth = width / apartmentUnits;
+      for (let x = -width / 2 + apartmentUnitWidth; x < width / 2; x += apartmentUnitWidth) {
+        roofGraphics.beginPath();
+        roofGraphics.moveTo(x, -height / 2);
+        roofGraphics.lineTo(x, height / 2);
+        roofGraphics.strokePath();
+      }
+      break;
+
+    case 'maisonette':
+      // Maisonette - multi-floor unit with private entrance
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add floor indicator
+      roofGraphics.lineStyle(3, 0x000000, 0.5);
+      roofGraphics.beginPath();
+      roofGraphics.moveTo(-width / 2, 0);
+      roofGraphics.lineTo(width / 2, 0);
+      roofGraphics.strokePath();
+      // Add private entrance
+      roofGraphics.fillStyle(0x4E342E, 1);
+      roofGraphics.fillRect(-15, height / 2 - 40, 30, 40);
+      break;
+
+    case 'penthouse':
+      // Penthouse - luxury top-floor residence
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add terrace indication
+      roofGraphics.fillStyle(0x81C784, 0.5);
+      roofGraphics.fillRect(-width / 2 + 10, -height / 2 + 10, width - 20, height / 3);
+      // Add luxury border
+      roofGraphics.lineStyle(4, 0xFFD700, 1);
+      roofGraphics.strokeRect(-width / 2, -height / 2, width, height);
+      break;
+
+    case 'mansion':
+      // Mansion - large luxury residence
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add multiple room sections
+      roofGraphics.lineStyle(2, 0x000000, 0.3);
+      roofGraphics.strokeRect(-width / 2 + 30, -height / 2 + 30, width / 2 - 30, height / 2 - 30);
+      roofGraphics.strokeRect(10, -height / 2 + 30, width / 2 - 40, height / 2 - 30);
+      // Add grand entrance
+      roofGraphics.fillStyle(0x3E2723, 1);
+      roofGraphics.fillRect(-25, height / 2 - 50, 50, 50);
+      // Add compound
+      roofGraphics.lineStyle(3, 0x4CAF50, 1);
+      roofGraphics.strokeRect(-width / 2 - 30, -height / 2 - 30, width + 60, height + 60);
+      break;
+
+    case 'shopping-center':
+      // Shopping center - large retail complex
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add shop units with entrances (dynamic sizing)
+      const shopUnitWidth = width / 5;
+      const shopUnitHeight = height - 40;
+      roofGraphics.lineStyle(2, 0x000000, 0.3);
+      for (let x = -width / 2 + shopUnitWidth / 2; x < width / 2 - shopUnitWidth / 2; x += shopUnitWidth) {
+        roofGraphics.strokeRect(x, -height / 2 + 20, shopUnitWidth - 5, shopUnitHeight);
+        // Add entrance (scaled)
+        roofGraphics.fillStyle(0x4E342E, 1);
+        roofGraphics.fillRect(x + shopUnitWidth / 4, height / 2 - shopUnitHeight / 3, shopUnitWidth / 2, shopUnitHeight / 3);
+        roofGraphics.fillStyle(color, 1);
+      }
+      // Add central corridor (scaled)
+      roofGraphics.fillStyle(0xE0E0E0, 0.5);
+      roofGraphics.fillRect(-width / 2, -height / 10, width, height / 5);
+      // Add rooftop AC units (scaled)
+      const acSize = width / 10;
+      roofGraphics.fillStyle(0x78909C, 1);
+      roofGraphics.fillRect(-width / 2 + acSize, -height / 2 + acSize, acSize, acSize);
+      roofGraphics.fillRect(width / 2 - acSize * 2, -height / 2 + acSize, acSize, acSize);
+      // Add signage poles (scaled)
+      roofGraphics.fillStyle(0x424242, 1);
+      roofGraphics.fillRect(-width / 2 + acSize / 2, -height / 2 - acSize, acSize / 5, acSize);
+      roofGraphics.fillRect(width / 2 - acSize * 1.5, -height / 2 - acSize, acSize / 5, acSize);
+      break;
+
+    case 'hotel':
+      // Hotel - accommodation building
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add room grid (dynamic)
+      const hotelTileSize = Math.min(width, height) / 10;
+      roofGraphics.lineStyle(1, 0x000000, 0.3);
+      for (let x = -width / 2 + hotelTileSize / 2; x < width / 2 - hotelTileSize / 2; x += hotelTileSize) {
+        for (let y = -height / 2 + hotelTileSize / 2; y < height / 2 - hotelTileSize / 2; y += hotelTileSize) {
+          roofGraphics.strokeRect(x, y, hotelTileSize - 2, hotelTileSize - 2);
+        }
+      }
+      // Add lobby entrance (scaled)
+      const hotelEntranceSize = width / 8;
+      roofGraphics.fillStyle(0x1A237E, 1);
+      roofGraphics.fillRect(-hotelEntranceSize, height / 2 - hotelEntranceSize * 1.5, hotelEntranceSize * 2, hotelEntranceSize * 1.5);
+      break;
+
+    case 'school':
+      // School - educational building
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add classroom divisions (scaled)
+      const schoolPadding = width / 20;
+      roofGraphics.lineStyle(2, 0x000000, 0.3);
+      roofGraphics.strokeRect(-width / 2 + schoolPadding, -height / 2 + schoolPadding, width / 2 - schoolPadding * 1.5, height - schoolPadding * 2);
+      roofGraphics.strokeRect(schoolPadding, -height / 2 + schoolPadding, width / 2 - schoolPadding * 1.5, height - schoolPadding * 2);
+      // Add playground area (scaled)
+      const playgroundHeight = height / 5;
+      roofGraphics.fillStyle(0x4CAF50, 0.3);
+      roofGraphics.fillRect(-width / 2 + schoolPadding, height / 2 - playgroundHeight - schoolPadding, width - schoolPadding * 2, playgroundHeight);
+      break;
+
+    case 'hospital':
+      // Hospital - medical facility (simplified)
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add simple window grid (dynamic tile size)
+      const hospitalTileSize = Math.min(width, height) / 8;
+      roofGraphics.lineStyle(1, 0x81D4FA, 0.3);
+      for (let x = -width / 2 + hospitalTileSize / 2; x < width / 2 - hospitalTileSize / 2; x += hospitalTileSize) {
+        for (let y = -height / 2 + hospitalTileSize / 2; y < height / 2 - hospitalTileSize / 2; y += hospitalTileSize) {
+          roofGraphics.strokeRect(x, y, hospitalTileSize - 2, hospitalTileSize - 2);
+        }
+      }
+      // Add entrance (scaled)
+      const hospitalEntranceSize = width / 10;
+      roofGraphics.fillStyle(0x1A237E, 1);
+      roofGraphics.fillRect(-hospitalEntranceSize, height / 2 - hospitalEntranceSize * 2, hospitalEntranceSize * 2, hospitalEntranceSize * 2);
+      // Add simple border
+      roofGraphics.lineStyle(3, 0x37474F, 1);
+      roofGraphics.strokeRect(-width / 2, -height / 2, width, height);
+      break;
+
+    case 'church':
+      // Church - place of worship
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add nave
+      roofGraphics.lineStyle(2, 0x000000, 0.3);
+      roofGraphics.strokeRect(-width / 4, -height / 2 + 20, width / 2, height - 40);
+      // Add cross on top
+      roofGraphics.fillStyle(0x000000, 1);
+      roofGraphics.fillRect(-3, -height / 2 - 10, 6, 30);
+      roofGraphics.fillRect(-15, -height / 2, 30, 6);
+      break;
+
+    case 'mosque':
+      // Mosque - Islamic place of worship
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add dome
+      roofGraphics.fillStyle(0x00BCD4, 1);
+      roofGraphics.fillCircle(0, -height / 4, width / 4);
+      // Add minaret
+      roofGraphics.fillStyle(0x5D4037, 1);
+      roofGraphics.fillRect(-width / 2 - 15, -height / 2, 10, height / 2);
+      roofGraphics.fillRect(width / 2 + 5, -height / 2, 10, height / 2);
+      break;
+
+    case 'stadium':
+      // Stadium - sports complex
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add oval field
+      roofGraphics.fillStyle(0x4CAF50, 1);
+      roofGraphics.fillEllipse(0, 0, width * 0.7, height * 0.7);
+      // Add seating areas
+      roofGraphics.fillStyle(0x757575, 0.5);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height * 0.15);
+      roofGraphics.fillRect(-width / 2, height / 2 - height * 0.15, width, height * 0.15);
+      break;
+
+    case 'factory':
+      // Factory - industrial building
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add chimney
+      roofGraphics.fillStyle(0x424242, 1);
+      roofGraphics.fillRect(width / 2 - 30, -height / 2 - 40, 20, 60);
+      // Add industrial structure
+      roofGraphics.lineStyle(2, 0x000000, 0.3);
+      roofGraphics.strokeRect(-width / 2 + 20, -height / 2 + 20, width - 40, height - 40);
+      break;
+
+    case 'warehouse':
+      // Warehouse - storage facility
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add loading bay
+      roofGraphics.fillStyle(0x424242, 1);
+      roofGraphics.fillRect(-40, height / 2 - 50, 80, 50);
+      // Add storage sections
+      roofGraphics.lineStyle(2, 0x000000, 0.3);
+      for (let x = -width / 2 + 30; x < width / 2; x += 60) {
+        roofGraphics.strokeRect(x, -height / 2 + 20, 50, height - 70);
+      }
+      break;
+
+    case 'refinery':
+      // Refinery - petroleum processing
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add tanks
+      roofGraphics.fillStyle(0x607D8B, 1);
+      roofGraphics.fillCircle(-width / 4, 0, width / 6);
+      roofGraphics.fillCircle(width / 4, 0, width / 6);
+      // Add pipes
+      roofGraphics.lineStyle(4, 0x455A64, 1);
+      roofGraphics.beginPath();
+      roofGraphics.moveTo(-width / 4, 0);
+      roofGraphics.lineTo(width / 4, 0);
+      roofGraphics.strokePath();
+      break;
+
+    case 'power-station':
+      // Power station - electricity generation
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add cooling towers
+      roofGraphics.fillStyle(0x90A4AE, 1);
+      roofGraphics.fillCircle(-width / 4, 0, width / 5);
+      roofGraphics.fillCircle(width / 4, 0, width / 5);
+      // Add transmission lines
+      roofGraphics.lineStyle(3, 0x000000, 1);
+      roofGraphics.beginPath();
+      roofGraphics.moveTo(-width / 2, -height / 4);
+      roofGraphics.lineTo(width / 2, -height / 4);
+      roofGraphics.strokePath();
+      break;
+
+    case 'tower':
+      // Tower - tall structure
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 4, -height / 2, width / 2, height);
+      // Add antenna
+      roofGraphics.fillStyle(0x424242, 1);
+      roofGraphics.fillRect(-2, -height / 2 - 30, 4, 30);
+      // Add base
+      roofGraphics.fillRect(-width / 2, height / 2 - 20, width, 20);
+      break;
+
+    case 'skyscraper':
+      // Skyscraper - very tall building
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add window grid (dynamic)
+      const skyscraperTileSize = Math.min(width, height) / 12;
+      roofGraphics.lineStyle(1, 0x000000, 0.3);
+      for (let x = -width / 2 + skyscraperTileSize / 2; x < width / 2 - skyscraperTileSize / 2; x += skyscraperTileSize) {
+        for (let y = -height / 2 + skyscraperTileSize / 2; y < height / 2 - skyscraperTileSize / 2; y += skyscraperTileSize) {
+          roofGraphics.strokeRect(x, y, skyscraperTileSize - 2, skyscraperTileSize - 2);
+        }
+      }
+      // Add roof structure (scaled)
+      const roofStructHeight = height / 15;
+      roofGraphics.fillStyle(0x455A64, 1);
+      roofGraphics.fillRect(-width / 4, -height / 2 - roofStructHeight, width / 2, roofStructHeight);
+      break;
+
+    case 'cyber-police':
+      // Cyber Police of Skomma - tech-themed police station
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add cyber grid pattern (dynamic)
+      const cyberTileSize = Math.min(width, height) / 8;
+      roofGraphics.lineStyle(1, 0x00BCD4, 0.3);
+      for (let x = -width / 2 + cyberTileSize / 2; x < width / 2 - cyberTileSize / 2; x += cyberTileSize) {
+        for (let y = -height / 2 + cyberTileSize / 2; y < height / 2 - cyberTileSize / 2; y += cyberTileSize) {
+          roofGraphics.strokeRect(x, y, cyberTileSize - 2, cyberTileSize - 2);
+        }
+      }
+      // Add cyber badge/logo in center (scaled)
+      const badgeSize = width / 10;
+      roofGraphics.fillStyle(0x00BCD4, 1);
+      roofGraphics.fillRect(-badgeSize, -badgeSize, badgeSize * 2, badgeSize * 2);
+      roofGraphics.fillStyle(0x000000, 1);
+      roofGraphics.fillRect(-badgeSize / 2, -badgeSize / 2, badgeSize, badgeSize);
+      // Add multiple antennas (scaled)
+      const antennaHeight = height / 10;
+      roofGraphics.fillStyle(0x424242, 1);
+      roofGraphics.fillRect(-width / 2 + width / 20, -height / 2 - antennaHeight, width / 40, antennaHeight * 1.3);
+      roofGraphics.fillRect(width / 2 - width / 15, -height / 2 - antennaHeight, width / 40, antennaHeight * 1.3);
+      roofGraphics.fillRect(0, -height / 2 - antennaHeight * 1.2, width / 40, antennaHeight * 1.5);
+      // Add satellite dishes (scaled)
+      const dishSize = width / 15;
+      roofGraphics.fillStyle(0x90A4AE, 1);
+      roofGraphics.beginPath();
+      roofGraphics.arc(-width / 2 + width / 15, -height / 2 + dishSize / 2, dishSize, 0, Math.PI * 2);
+      roofGraphics.fillPath();
+      roofGraphics.beginPath();
+      roofGraphics.arc(width / 2 - width / 18, -height / 2 + dishSize / 2, dishSize, 0, Math.PI * 2);
+      roofGraphics.fillPath();
+      // Add server equipment racks (scaled)
+      const rackSize = width / 12;
+      roofGraphics.fillStyle(0x37474F, 1);
+      roofGraphics.fillRect(-width / 2 + rackSize, height / 2 - rackSize * 1.5, rackSize, rackSize * 1.3);
+      roofGraphics.fillRect(width / 2 - rackSize * 2.5, height / 2 - rackSize * 1.5, rackSize, rackSize * 1.3);
+      // Add blinking lights (scaled)
+      const lightSize = width / 40;
+      roofGraphics.fillStyle(0xFF0000, 1);
+      roofGraphics.fillRect(-width / 2 + rackSize + lightSize, height / 2 - rackSize * 1.3, lightSize, lightSize);
+      roofGraphics.fillStyle(0x00FF00, 1);
+      roofGraphics.fillRect(-width / 2 + rackSize + lightSize * 2, height / 2 - rackSize * 1.3, lightSize, lightSize);
+      // Add secure entrance (scaled)
+      const entranceSize = width / 12;
+      roofGraphics.fillStyle(0x1A237E, 1);
+      roofGraphics.fillRect(-entranceSize, height / 2 - entranceSize * 1.3, entranceSize * 2, entranceSize * 1.3);
+      break;
+
+    case 'custom':
+      // Custom roof - simple rectangle with border
+      roofGraphics.fillStyle(color, 1);
+      roofGraphics.fillRect(-width / 2, -height / 2, width, height);
+      // Add border
+      roofGraphics.lineStyle(3, 0x000000, 0.5);
+      roofGraphics.strokeRect(-width / 2, -height / 2, width, height);
+      break;
+
+    default:
+      return null;
+  }
+
+  return roofGraphics;
+}
+
+/**
  * Creates a building with roof and door
  */
 function createBuilding(
@@ -283,7 +891,7 @@ function createBuilding(
   building: BuildingRoof,
   hasCollision: boolean
 ): Phaser.GameObjects.Container | null {
-  const { image, position, width, height, hasDoor, doorPosition, doorImage, sceneName, building_name, cursorOffsetX, cursorOffsetY, cursorRotation, rotation } = building;
+  const { image, position, width, height, hasDoor, doorPosition, doorImage, sceneName, building_name, cursorOffsetX, cursorOffsetY, cursorRotation, rotation, roofType, roofColor, vfx } = building;
 
   const buildingContainer = scene.add.container(position.x, position.y);
 
@@ -305,49 +913,71 @@ function createBuilding(
   shadowGraphics.setDepth(0);
   buildingContainer.add(shadowGraphics);
 
-  // Load and add building roof image
-  const roof = scene.add.image(0, 0, image);
-  roof.setOrigin(0.5, 0.5);
-  roof.displayWidth = width;
-  roof.displayHeight = height;
-  roof.setDepth(2000); // Above everything else including passport
-  buildingContainer.add(roof);
+  // Render roof - either from image or procedural generation
+  if (image) {
+    // Load and add building roof image
+    const roof = scene.add.image(0, 0, image);
+    roof.setOrigin(0.5, 0.5);
+    roof.displayWidth = width;
+    roof.displayHeight = height;
+    roof.setDepth(2000); // Above everything else including passport
+    buildingContainer.add(roof);
 
-  // Add shader effect (subtle gradient overlay)
-  const shaderGraphics = scene.add.graphics();
+    // Add shader effect (subtle gradient overlay) - only for image-based roofs
+    const shaderGraphics = scene.add.graphics();
 
-  // Create gradient effect from top-left to bottom-right
-  const gradientSteps = 10;
-  for (let i = 0; i < gradientSteps; i++) {
-    const alpha = 0.05 + (i / gradientSteps) * 0.05;
-    const stepHeight = height / gradientSteps;
-    const stepY = -height / 2 + (i * stepHeight);
+    // Create gradient effect from top-left to bottom-right
+    const gradientSteps = 10;
+    for (let i = 0; i < gradientSteps; i++) {
+      const alpha = 0.05 + (i / gradientSteps) * 0.05;
+      const stepHeight = height / gradientSteps;
+      const stepY = -height / 2 + (i * stepHeight);
 
-    shaderGraphics.fillStyle(0x000000, alpha);
-    shaderGraphics.fillRect(-width / 2, stepY, width, stepHeight + 1);
+      shaderGraphics.fillStyle(0x000000, alpha);
+      shaderGraphics.fillRect(-width / 2, stepY, width, stepHeight + 1);
+    }
+
+    shaderGraphics.setDepth(2001);
+    buildingContainer.add(shaderGraphics);
+
+    // Add highlight/shine effect (simulating light reflection)
+    const shineGraphics = scene.add.graphics();
+    shineGraphics.fillStyle(0xffffff, 0.08);
+    shineGraphics.fillEllipse(
+      -width / 4,
+      -height / 4,
+      width / 3,
+      height / 4
+    );
+    shineGraphics.setDepth(2002);
+    buildingContainer.add(shineGraphics);
+
+    // Add ambient glow for depth
+    const glowGraphics = scene.add.graphics();
+    glowGraphics.lineStyle(3, 0xffffff, 0.05);
+    glowGraphics.strokeRect(-width / 2 - 2, -height / 2 - 2, width + 4, height + 4);
+    glowGraphics.setDepth(2003);
+    buildingContainer.add(glowGraphics);
+  } else if (roofType) {
+    // Procedurally generate roof based on type
+    const roofGraphics = createProceduralRoof(scene, roofType, width, height, roofColor);
+    if (roofGraphics) {
+      roofGraphics.setDepth(2000);
+      buildingContainer.add(roofGraphics);
+
+      // Add invisible collision rectangle for procedural roof
+      const collisionRect = scene.add.rectangle(0, 0, width, height, 0x000000, 0);
+      collisionRect.setOrigin(0.5, 0.5);
+      collisionRect.setData('hasCollision', true);
+      collisionRect.setData('objectType', 'building');
+      buildingContainer.add(collisionRect);
+    }
   }
 
-  shaderGraphics.setDepth(2001);
-  buildingContainer.add(shaderGraphics);
-
-  // Add highlight/shine effect (simulating light reflection)
-  const shineGraphics = scene.add.graphics();
-  shineGraphics.fillStyle(0xffffff, 0.08);
-  shineGraphics.fillEllipse(
-    -width / 4,
-    -height / 4,
-    width / 3,
-    height / 4
-  );
-  shineGraphics.setDepth(2002);
-  buildingContainer.add(shineGraphics);
-
-  // Add ambient glow for depth
-  const glowGraphics = scene.add.graphics();
-  glowGraphics.lineStyle(3, 0xffffff, 0.05);
-  glowGraphics.strokeRect(-width / 2 - 2, -height / 2 - 2, width + 4, height + 4);
-  glowGraphics.setDepth(2003);
-  buildingContainer.add(glowGraphics);
+  // Add VFX if specified
+  if (vfx && vfx !== 'none') {
+    addBuildingVFX(scene, buildingContainer, vfx, width, height);
+  }
 
   // Create separate container for cursor and building name to allow independent rotation
   const cursorContainer = scene.add.container(cursorOffsetX || 0, cursorOffsetY || 0);
