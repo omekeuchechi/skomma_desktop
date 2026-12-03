@@ -91,7 +91,6 @@ export class PlotManager {
     scene.load.audio('wood_hit', '/world_one/sounds/wood-hit.mp3');
     scene.load.audio('waterfall', '/world_one/sounds/waterfall.mp3');
     scene.load.audio('fire_smoke', '/world_one/sounds/fire_smoke.mp3');
-    scene.load.audio('fire_smoke', '/world_one/sounds/fire_smoke.mp3');
   }
 
   /**

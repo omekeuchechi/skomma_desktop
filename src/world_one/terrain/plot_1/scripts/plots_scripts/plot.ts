@@ -312,7 +312,7 @@ function addBuildingVFX(
       container.add(smokeEmitter);
       // Store smoke config for sound system
       container.setData('smokeConfig', {
-        soundFile: 'fire_smoke.mp3',
+        soundFile: 'fire_smoke',
         ambientVolume: 0.4,
         maxDistance: 1000
       });
